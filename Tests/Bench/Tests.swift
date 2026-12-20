@@ -736,6 +736,9 @@
                     self.banner = ""
                     for t in self.library.tracks { _ = self.art(t) }
                     delay(0.35) {
+                        precondition(self.catalog.display.allSatisfy {
+                            $0.artist == "留声湾试听" && $0.displayArtist == L("library.demoArtist")
+                        })
                         snap("album")
                         let songs = self.catalog.display
                         let demoTitle = AppLanguage.current == .english ? "Calla" : "远岸"

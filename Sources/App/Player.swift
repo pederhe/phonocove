@@ -94,7 +94,8 @@ private let demoDirectory = homeDir.appendingPathComponent("留声湾试听", is
 extension Track {
     // Only the bundled samples have a translated credit. Preserve metadata, IDs and search aliases.
     func displayCredit(_ value: String) -> String {
-        if value == "留声湾试听", path.hasPrefix(demoDirectory.path + "/") {
+        // Previously imported samples keep their original tags in the local library.
+        if path.hasPrefix(demoDirectory.path + "/"), value.hasSuffix("试听") {
             return L("library.demoArtist")
         }
         return artistDisplayName(value)

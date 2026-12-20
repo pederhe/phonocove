@@ -24,7 +24,7 @@ class InstallTests(unittest.TestCase):
         self.apps = Path(tmp.name) / "Test Applications"
         self.apps.mkdir()
         self.current = self.apps / "PhonoCove.app"
-        self.legacy = self.apps / "听屿.app"
+        self.legacy = self.apps / "留声湾.app"
         self.previous = self.apps / "Tingyu.app"
         self.bundle(self.source, "2.2.1", "19")
 
@@ -40,11 +40,11 @@ class InstallTests(unittest.TestCase):
         executable.write_text(version)
         executable.chmod(0o755)
 
-    def install(self, success=True):
+    def install(self, success=True, preserved=()):
         result = subprocess.run([self.installer, self.source, self.apps], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0 if success else 1, result.stderr)
         if success:
-            self.assertEqual(list(self.apps.iterdir()), [self.current])
+            self.assertCountEqual(self.apps.iterdir(), [self.current, *preserved])
             for name in ("Contents/Info.plist", "Contents/MacOS/phonocove"):
                 self.assertEqual((self.current / name).read_bytes(), (self.source / name).read_bytes())
 
@@ -60,6 +60,15 @@ class InstallTests(unittest.TestCase):
                 self.bundle(path)
                 self.install()
                 shutil.rmtree(self.current)
+
+    def test_localized_legacy_bundle_identity(self):
+        other = self.apps / "其他.app"
+        self.bundle(other, identifier="other.app", program="Tingyu")
+        legacy = self.apps / "旧版.app"
+        self.bundle(legacy, program="Tingyu")
+        self.install(preserved=[other])
+        self.assertFalse(legacy.exists())
+        self.assertTrue(other.exists())
 
     def test_identical_legacy_copy_still_changes_name(self):
         shutil.copytree(self.source, self.legacy)

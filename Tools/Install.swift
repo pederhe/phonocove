@@ -46,7 +46,16 @@ func hasBundle(_ url: URL) throws -> Bool {
 
 func install(_ source: URL, in directory: URL) throws {
     let destination = directory.appendingPathComponent("PhonoCove.app", isDirectory: true)
-    let previous = ["Tingyu.app", "听屿.app"].map { directory.appendingPathComponent($0, isDirectory: true) }
+    var previous = ["Tingyu.app", "留声湾.app"].map { directory.appendingPathComponent($0, isDirectory: true) }
+    // Identify localized legacy installations by their bundle identity and executable.
+    for url in try files.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
+        where url.lastPathComponent.range(of: #"^\p{Han}{2}\.app$"#, options: .regularExpression) != nil {
+        guard let data = try? Data(contentsOf: url.appendingPathComponent("Contents/Info.plist")),
+              let info = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+              info["CFBundleIdentifier"] as? String == bundleID,
+              info["CFBundleExecutable"] as? String == "Tingyu" else { continue }
+        previous.append(url)
+    }
     let new = try version(source)
     let existing = try ([destination] + previous).filter(hasBundle)
     guard existing.count < 2 else {
