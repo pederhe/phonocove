@@ -65,9 +65,13 @@ Sign in with an installed official CLI and select it in **For You → Recommenda
 
 For You samples full albums. The menu bar command also samples full albums from unfiltered Albums and Recently Added views. Elsewhere it samples individual tracks. Switch picks or restore your queue without calling AI. Edit your own preferences separately from inferred suggestions.
 
-Choose **New station**, describe the music you want and click **Create Station**. PhonoCove saves up to eight personal stations with their latest picks. Click a station card to review the picks and their descriptions. Use the card’s button to play, pause or resume. The active station is highlighted. Click its name in the playback bar to return to the station from another page. You can also ask for similar artists or genres locally. Click **Refresh with AI** in the station or its menu to update the picks in the background.
+Choose **New station** and describe the music you want, or click **Random Idea** to fill in a suggestion. Roll again or edit the text. Only **Create Station** sends the request to AI.
 
-Automatic updates are separately opt-in for Codex and agy, at most once in 24 hours while viewing an unfiltered album wall. Claude Code is manual only.
+**Get AI Picks** also suggests up to six station ideas based on a library sample, favorites, ratings and listening summaries. PhonoCove saves these locally and supplements short lists with ideas from your library and built-in examples. Rolling the dice uses no AI allowance.
+
+PhonoCove saves up to eight personal stations with their latest picks. Click a station card to review the picks and their descriptions. Use the card’s button to play, pause or resume. The active station is highlighted. Click its name in the playback bar to return to the station from another page. You can also ask for similar artists or genres locally. Click **Refresh with AI** in the station or its menu to update the picks in the background.
+
+Enable automatic updates for Codex or agy in **Recommendation Settings** to refresh picks and ideas together at most once in 24 hours. The app waits for the library to be ready and an unfiltered **For You**, **Albums** or **Recently Added** view. Manual requests postpone the next automatic update. Claude Code is manual only.
 
 **Clear recommendations and stations** also removes saved notes and inferred preferences and stops automatic updates. Turning the provider off keeps cached selections available. Clearing saved data preserves current playback.
 

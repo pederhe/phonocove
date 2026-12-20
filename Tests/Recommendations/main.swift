@@ -46,6 +46,26 @@ try cache.write(cacheFile)
 let loaded = MusicCache.read(cacheFile)
 precondition(!loaded.autoDue && loaded.daily?.choices.first?.reason == "test")
 print("Recommendation cache: bad IDs, duplicate picks, path redaction, daily budget and round trip passed")
+let ideas = Data(#"""
+{"picks":[{"id":1,"reason":"ok"}],"stationIdeas":[
+  {"text":"   ","anchor":1},{"text":"/music/path/test","anchor":2},
+  {"text":"missing","anchor":99},{"text":"invalid","anchor":0},
+  {"text":"  Evening jazz  ","anchor":2},{"text":"evening JAZZ","anchor":1},
+  {"text":"Forgotten\nrecords","anchor":1}
+]}
+"""#.utf8)
+let albums = [["A"], ["B", "C"]]
+cache.daily = try MusicPlan.validated(ideas, keys: albums, ideaLanguage: "en")
+try cache.write(cacheFile)
+let savedIdeas = MusicCache.read(cacheFile).daily!.stationIdeas!
+precondition(savedIdeas.language == "en" && savedIdeas.suggestions.map(\.text) == ["Evening jazz", "Forgotten records"])
+precondition(savedIdeas.suggestions.map(\.anchor) == ["B", "A"])
+let invalidIdeas = Data(#"{"picks":[{"id":1,"reason":"ok"}],"stationIdeas":"bad"}"#.utf8)
+let validPicks = try MusicPlan.validated(invalidIdeas, keys: albums, ideaLanguage: "en")
+precondition(validPicks.stationIdeas == nil && validPicks.choices.first?.reason == "ok")
+let stationOnly = try MusicPlan.validated(ideas, keys: albums)
+precondition(stationOnly.stationIdeas == nil && loaded.daily?.stationIdeas == nil)
+print("Station ideas: legacy cache, optional response, anchor validation, cleanup and persistence passed")
 var taste = MusicTaste(note: "trio")
 let label = MusicCandidate(id: 1, album: "River", artist: "A", genre: "Jazz", year: 1999, favorite: false,
                            stars: 0, priorPlays: 0, recent: false, songs: 1, minutes: 2)

@@ -1,5 +1,17 @@
 # Changelog · 更新记录
 
+## 3.3.0 — Personal Station Ideas
+
+- Click **Random Idea** in **New station** to fill in a listening preference. Roll again or edit the text before creating the station. The dice work locally, even before the first AI update.
+- **Get AI Picks** and optional daily updates save up to six ideas based on your library and listening preferences. Generating ideas uses the same request as your picks.
+- **Get AI Picks**, **Create Station** and **Refresh with AI** now send requests directly to the selected service in the background. Keep listening while picks update. Cancelling or a failed request leaves your previous selection available.
+
+### 简体中文
+
+- 「新建电台」新增「随机灵感」。点骰子填入一条偏好，可以再换一条或编辑后创建。首次 AI 更新前也能使用本地灵感。
+- 「AI 选曲」和可选的自动更新会根据曲库和收听偏好生成最多 6 条灵感，保存在本机。生成灵感与选曲共用一次请求。
+- 点「AI 选曲」「创建电台」或「AI 更新电台」后，留声湾会在后台直接请求所选服务。结果就绪后自动刷新，不打断播放。取消或失败时仍可收听原来的推荐。
+
 ## 3.2.0 — For You and Personal Stations
 
 - Open **For You** in the sidebar to browse picks and see why each track was chosen. Play the whole selection or start with one cover, then return to your previous queue.

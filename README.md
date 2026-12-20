@@ -47,7 +47,7 @@ External AI tools may send authorized metadata to their providers and use plan a
 
 Open [Releases](https://github.com/pederhe/phonocove/releases) and download the file ending in `-macOS-universal.zip`. Unzip it and drag the app to Applications. The same package works on Apple silicon and Intel Macs. Each release includes SHA-256 checksums and the corresponding PhonoCove and FFmpeg sources.
 
-Version 3.2.0 adds the **For You** page and individual MCP permissions. You can also [build from `main`](#build-and-run).
+Version 3.3.0 adds **Random Idea** for personal stations and background AI picks. You can also [build from `main`](#build-and-run).
 
 The app is ad hoc signed and has not been notarized by Apple. macOS may display a verification warning on first launch.
 

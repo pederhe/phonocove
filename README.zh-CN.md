@@ -58,7 +58,7 @@
 
 打开 [Releases](https://github.com/pederhe/phonocove/releases)，下载文件名以 `-macOS-universal.zip` 结尾的通用包。解压后把应用拖入「应用程序」。Apple 芯片与 Intel Mac 使用同一份安装包。每个版本都附有 SHA-256 校验文件、留声湾源码和对应的 FFmpeg 源码。
 
-使用「为你推荐」首页和 MCP 分项授权需要 3.2.0 或更高版本。也可以[从 `main` 分支源码运行](#从源码运行)。
+3.3.0 版新增私人电台「随机灵感」和后台 AI 选曲。也可以[从 `main` 分支源码运行](#从源码运行)。
 
 应用使用本地临时签名，未经 Apple 公证，首次打开时 macOS 可能显示验证提示。
 

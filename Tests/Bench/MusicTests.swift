@@ -11,6 +11,12 @@ extension Player {
         let prompt = try! sample.brief.prompt()
         precondition((1...64).contains(sample.keys.count) && prompt.utf8.count < 50_000)
         precondition(!prompt.contains("BenchmarkMusic") && !prompt.contains("/Volumes"))
+        let seed = catalog.albums.last!.first.id
+        let anchored = try! MusicRequest.prepare(index: catalog.byID, wall: catalog.albums, state: prefs,
+                                                 listens: [], offline: [], request: "test", anchor: seed)
+        precondition(anchored.keys.first?.first == seed && anchored.keys.count <= 64)
+        let stationPrompt = try! anchored.brief.prompt()
+        precondition(!stationPrompt.contains("stationIdeas") && !stationPrompt.contains(seed))
         var times = [Double]()
         for n in 0..<1000 {
             let t0 = DispatchTime.now().uptimeNanoseconds
@@ -50,6 +56,7 @@ extension Player {
             return Data(#"{"picks":[{"id":1,"reason":"updated"}]}"#.utf8)
         }
         chooseMusicProvider(.codex)
+        precondition(stationIdeas().count >= 3 && music.task == nil)
         banner = ""
         snap("for-you", nil)
         let generate = page.hits.first { $0.tip == L("music.generate") }!
@@ -125,20 +132,55 @@ extension Player {
         music.cache.lastAttempt = nil
         requestMusic(.automatic)
         precondition(music.task == nil)
+        navigate(recommendationsSection)
+        await until { catalog.hasDailyPicks && catalog.albums.count == 3 }
+        let texts = [L("music.ideaEvening"), L("music.ideaMorning"), L("music.ideaRediscover")]
         prefs.updateDaily = true
-        music.invoke = { _, provider, _ in
-            precondition(!Thread.isMainThread && provider == .agy)
-            return Data(#"{"picks":[{"id":1,"reason":"automatic"}]}"#.utf8)
+        music.invoke = { _, provider, prompt in
+            precondition(!Thread.isMainThread && provider == .agy && prompt.contains("stationIdeas"))
+            return try JSONSerialization.data(withJSONObject: [
+                "picks": [["id": 1, "reason": "automatic"]],
+                "stationIdeas": texts.enumerated().map { ["text": $0.element, "anchor": $0.offset + 1] }
+            ] as [String: Any])
         }
-        requestMusic(.automatic)
-        await until { music.task == nil }
-        precondition(section == 1 && !music.cache.autoDue && music.cache.daily?.choices.first?.reason == "automatic")
+        scheduleDailyUpdate()
+        music.dailyTimer!.fire()
+        await until { music.task == nil && catalog.picks?.choices.first?.reason == "automatic" }
+        precondition(!music.cache.autoDue && music.dailyTimer!.fireDate.timeIntervalSinceNow > 86_000)
+        precondition(stationIdeas().map(\.text) == texts)
         requestMusic(.automatic)
         precondition(music.task == nil)
+        music.cache.lastAttempt = nil
+        music.invoke = { _, _, _ in fatalError("Opening or shuffling must not use a provider") }
+        newStation()
+        await until { window.attachedSheet != nil }
+        let sheet = window.attachedSheet!
+        @MainActor func findEditor(_ view: NSView) -> StationEditor? {
+            if let editor = view as? StationEditor { return editor }
+            return view.subviews.compactMap(findEditor).first
+        }
+        let editor = findEditor(sheet.contentView!)!
+        precondition(editor.input.stringValue.isEmpty)
+        var seen = Set<String>(), last = ""
+        for i in 0..<7 {
+            if i % 3 == 0 { seen.removeAll() }
+            editor.shuffle.performClick(nil)
+            let value = editor.input.stringValue
+            precondition(texts.contains(value) && seen.insert(value).inserted && value != last)
+            precondition(editor.request.anchor != nil && music.task == nil && music.cache.stations?.count == 3)
+            last = value
+        }
+        snap("station-ideas", sheet.contentView!)
+        editor.input.stringValue = "  Edited  "
+        precondition(editor.request.text == "Edited" && editor.request.anchor == nil)
+        music.dailyTimer!.fire()
+        precondition(music.task == nil)
+        window.endSheet(sheet, returnCode: .alertSecondButtonReturn)
+        await until { window.attachedSheet == nil }
         setDailyUpdates(false)
-        navigate(recommendationsSection)
-        await until { catalog.picks?.choices.first?.reason == "automatic" }
+        precondition(music.dailyTimer == nil && music.cache.stations?.count == 3)
         precondition(window.attachedSheet == nil && music.task == nil && !playing && prefs.queue == queueBefore)
+        print("Daily station ideas, local fallback, dice cycles, editing and cancellation passed")
         print("One-click AI picks, background response, cancellation, failure, station refresh and navigation passed")
     }
 

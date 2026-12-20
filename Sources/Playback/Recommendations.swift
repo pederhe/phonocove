@@ -22,7 +22,8 @@ final class MusicJob {
 
 struct MusicSession {
     var cache = MusicCache()
-    var loaded = false, loading = false, scheduled = false
+    var loaded = false, loading = false
+    var dailyTimer: Timer?
     var task: MusicJob?
     var invoke: (MusicCLI, MusicProvider, String) throws -> Data = { try $0.invoke($1, prompt: $2) }
     var later = [String: Date]()
@@ -41,15 +42,21 @@ struct MusicRequest {
 
     static func prepare(index: TrackLookup, wall: [Album], state: Settings,
                         listens: [Listen], offline: Set<String>, request: String,
-                        taste: MusicTaste = MusicTaste(), lessOften: [String] = []) throws -> Self {
+                        taste: MusicTaste = MusicTaste(), lessOften: [String] = [], anchor: String? = nil) throws -> Self {
         let recent = Set(state.history.prefix(40))
         var seen = Set<String>(), candidates = [MusicCandidate](), keys = [[String]]()
         let count = wall.isEmpty ? index.entries.count : wall.count
         guard count > 0 else { throw MusicCLI.Failure.invalid }
         let base = Int.random(in: 0..<count)
         let sample = min(128, count)
-        for n in 0..<sample {
-            let offset = (base + n * count / sample) % count
+        // A fresh sample from a large library might otherwise miss the very album
+        // behind the suggestion. It still has to pass all normal availability checks.
+        var offsets = (0..<sample).map { (base + $0 * count / sample) % count }
+        if let anchor, let seed = index[anchor] {
+            let position = wall.isEmpty ? index.locations[anchor] : wall.firstIndex { $0.first.albumID == seed.albumID }
+            if let position { offsets.insert(position, at: 0) }
+        }
+        for offset in offsets.prefix(128) {
             let songs = wall.isEmpty ? [index.entries[offset]] : wall[offset].songs
             guard let t = songs.first, songs.count <= 80,
                   !seen.contains(t.albumID.isEmpty ? t.id : t.albumID),
@@ -189,6 +196,50 @@ extension Player {
 
     var chosenProvider: MusicProvider? { prefs.musicProvider.flatMap(MusicProvider.init) }
 
+    // Opening the sheet and rolling the dice are entirely local, even on the
+    // first launch or before the first successful AI update.
+    func stationIdeas() -> [StationIdea] {
+        let avoid = music.cache.lessOften ?? []
+        var used = Set((music.cache.stations ?? []).map { $0.request.lowercased() })
+        func available(_ track: Track) -> Bool {
+            !avoid.contains(MusicCandidate.label(track.albumArtist)) &&
+                !library.offline.contains { CategoryScope.includes(track.path, under: $0) }
+        }
+        var ideas = [StationIdea]()
+        func add(_ text: String, _ track: Track? = nil) {
+            if used.insert(text.lowercased()).inserted {
+                ideas.append(StationIdea(text: text, anchor: track?.id))
+            }
+        }
+        if let saved = music.cache.daily?.stationIdeas, saved.language == AppLanguage.current.rawValue {
+            for idea in saved.suggestions.prefix(6) {
+                guard let key = idea.anchor, let track = catalog.byID[key], available(track) else { continue }
+                add(idea.text, track)
+            }
+        }
+        if ideas.count >= 3 { return ideas }
+
+        let tracks = catalog.byID.entries
+        let recent = prefs.history.prefix(10).compactMap { catalog.byID[$0] }
+        let sample = recent + (0..<16).compactMap { _ in tracks.randomElement() }
+        let local = sample.filter(available)
+        if let track = local.first(where: { !$0.albumArtist.isEmpty && $0.albumArtist != "未知艺人" }) {
+            let artist = MusicCandidate.label(track.albumArtist, size: 50)
+            if !artist.isEmpty { add(L("music.ideaArtist", artist), track) }
+        }
+        if let track = local.first(where: { !$0.field("genre").isEmpty }) {
+            let genre = MusicCandidate.label(track.field("genre"), size: 40)
+            if !genre.isEmpty { add(L("music.ideaGenre", genre), track) }
+        }
+        if let track = local.first(where: { (1900...2099).contains($0.year) }) {
+            add(L("music.ideaDecade", track.year / 10 * 10), track)
+        }
+        add(L("music.ideaRediscover"))
+        add(L("music.ideaEvening"))
+        add(L("music.ideaMorning"))
+        return ideas
+    }
+
     func loadMusicCache() {
         guard !music.loading && !music.loaded else { return }
         music.loading = true
@@ -202,7 +253,7 @@ extension Player {
                 self.music.loaded = true
                 self.settingsWindow?.reload(.recommendations)
                 self.refreshRecommendations()
-                self.offerDailyUpdate()
+                self.scheduleDailyUpdate()
             }
         }
     }
@@ -225,6 +276,7 @@ extension Player {
         cancelMusicJob()
         prefs.musicCacheSaved = false
         prefs.updateDaily = false
+        scheduleDailyUpdate()
         music.later.removeAll()
         music.cache = MusicCache()
         catalog.picks = nil
@@ -241,20 +293,22 @@ extension Player {
         }
     }
 
-    func offerDailyUpdate() {
-        guard prefs.updateDaily == true, chosenProvider != nil, chosenProvider != .claude, music.loaded,
-              !music.scheduled, music.task == nil, music.cache.autoDue,
-              !library.scanning, !catalog.albums.isEmpty else { return }
-        music.scheduled = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
-            guard let self else { return }
-            self.music.scheduled = false
-            guard self.prefs.updateDaily == true, self.music.cache.autoDue, self.chosenProvider != .claude,
-                  self.section < 2, self.query.isEmpty, self.quality == .any, !self.library.scanning,
-                  !self.catalog.albums.isEmpty, !self.starting, !self.buffering,
-                  self.window.attachedSheet == nil, self.music.task == nil else { return }
+    // Also refresh while For You stays open overnight. Retry busy or filtered
+    // views locally. Starting any CLI request moves the timer to the next slot.
+    func scheduleDailyUpdate() {
+        music.dailyTimer?.invalidate()
+        music.dailyTimer = nil
+        guard prefs.updateDaily == true, let provider = chosenProvider, provider != .claude, music.loaded else { return }
+        let due = max(Date().addingTimeInterval(15), music.cache.nextUpdate)
+        let timer = Timer(fire: due, interval: 60, repeats: true) { [weak self] timer in
+            guard let self else { timer.invalidate(); return }
+            guard !self.library.scanning, !self.recommendationAlbums.isEmpty,
+                  !self.starting, !self.buffering, self.window.attachedSheet == nil else { return }
             self.requestMusic(.automatic)
         }
+        timer.tolerance = 5
+        music.dailyTimer = timer
+        RunLoop.main.add(timer, forMode: .default)
     }
 
     func cancelMusicJob() {
@@ -268,7 +322,7 @@ extension Player {
         message(L("music.cancelled"))
     }
 
-    func requestMusic(_ target: MusicJob.Target = .picks) {
+    func requestMusic(_ target: MusicJob.Target = .picks, anchor: String? = nil) {
         guard let provider = chosenProvider, music.loaded, music.task == nil else { return }
         if target == .automatic {
             guard prefs.updateDaily == true, provider != .claude, music.cache.autoDue else { return }
@@ -287,7 +341,8 @@ extension Player {
             self.music.worker.async {
                 guard !job.client.isCancelled else { return }
                 let item = try? MusicRequest.prepare(index: index, wall: wall, state: state,
-                    listens: rows, offline: offline, request: job.station ?? "", taste: taste, lessOften: lessOften)
+                    listens: rows, offline: offline, request: job.station ?? "", taste: taste, lessOften: lessOften,
+                    anchor: anchor)
                 DispatchQueue.main.async {
                     guard self.music.task === job else { return }
                     guard let item else {
@@ -310,13 +365,15 @@ extension Player {
             return
         }
         music.cache.lastAttempt = Date()
+        scheduleDailyUpdate()
         storeMusicCache(refreshPicks: false)
         let invoke = music.invoke
         music.worker.async {
             let outcome = Result {
                 guard !job.client.isCancelled else { throw MusicCLI.Failure.cancelled }
                 let response = try invoke(job.client, job.provider, item.brief.prompt())
-                return try MusicPlan.validated(response, keys: item.keys)
+                return try MusicPlan.validated(response, keys: item.keys,
+                    ideaLanguage: job.station == nil ? item.brief.language : nil)
             }
             DispatchQueue.main.async {
                 guard self.music.task === job else { return }
@@ -326,7 +383,7 @@ extension Player {
                     return
                 }
                 switch outcome {
-                case .success(let plan):
+                case .success(var plan):
                     if let request = job.station {
                         let radio = MusicStation(request: request, plan: plan, labels: item.labels)
                         guard self.music.cache.saveStation(radio) else { self.message(L("music.stationLimit")); return }
@@ -338,6 +395,7 @@ extension Player {
                     var taste = self.music.cache.taste ?? MusicTaste()
                     taste.learn(plan, from: item.labels, evidence: item.evidence)
                     self.music.cache.taste = taste
+                    if plan.stationIdeas == nil { plan.stationIdeas = self.music.cache.daily?.stationIdeas }
                     self.music.cache.daily = plan
                     self.storeMusicCache()
                     if job.target != .automatic { self.message(L("music.ready", plan.choices.count)) }

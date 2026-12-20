@@ -999,7 +999,7 @@
 "music.cancel" = "取消生成";
 "music.cancelled" = "已取消生成。";
 "music.daily" = "自动更新 · 24 小时内最多一次";
-"music.disclosure" = "允许 %@ 每 24 小时最多自动选曲一次？服务商可能收到曲目信息、收听摘要和偏好，并消耗你的额度。可随时在推荐设置中关闭。";
+"music.disclosure" = "允许 %@ 每 24 小时最多自动选曲并生成电台灵感一次？服务商可能收到曲目信息、收听摘要和偏好，并消耗你的额度。可随时在推荐设置中关闭。";
 "music.enable" = "开启自动更新";
 "music.play" = "播放推荐";
 "forYou.stop" = "结束推荐播放";
@@ -1036,7 +1036,16 @@
 
 "music.stations" = "私人电台";
 "music.newStation" = "新建电台…";
-"music.stationHelp" = "说说你想听什么，AI 会在后台为你选曲。最多保存 8 个电台。";
+"music.stationHelp" = "写下想听的音乐，或随机填入一条灵感再修改。点「创建电台」后，AI 会在后台选曲。最多保存 8 个电台。";
+"music.stationPreference" = "电台偏好";
+"music.randomIdea" = "随机灵感";
+"music.randomIdeaHelp" = "随机换一条电台偏好。只在本机填入文字，不会发送请求或创建电台。";
+"music.ideaArtist" = "从 %@ 的作品开始，穿插几位风格相近但我不常听的艺人。";
+"music.ideaGenre" = "以 %@ 为主，从舒缓的旋律开始，逐渐加快节奏。";
+"music.ideaDecade" = "重温 %@ 年代的音乐，把熟悉的曲子和很少播放的作品交替排列。";
+"music.ideaRediscover" = "从曲库里挑些很久没听的作品，尽量让每首歌都来自不同的艺人。";
+"music.ideaEvening" = "选一些适合深夜独处的歌，编曲简单，节奏舒缓，最后用一首安静的曲子收尾。";
+"music.ideaMorning" = "来一组适合清晨散步的歌，旋律明亮，节奏轻快，穿插几首我的收藏。";
 "music.stationExample" = "深夜爵士，以钢琴和贝斯为主";
 "music.createStation" = "创建电台";
 "music.moreLocal" = "按艺人或流派在本机找更多";
@@ -1138,7 +1147,7 @@
 "settings.provider" = "AI 服务";
 "settings.providerHint" = "请先在官方命令行工具中登录。选择服务不会发起请求。AI 选曲和电台生成会将曲目信息、收听摘要、偏好和要求交给所选工具，可能消耗服务额度。";
 "settings.daily" = "自动更新";
-"settings.dailyHint" = "在后台更新推荐，每 24 小时最多一次。";
+"settings.dailyHint" = "在后台一起更新选曲和电台灵感，每 24 小时最多一次。";
 "settings.manualHint" = "选择 Codex 或 Antigravity 后可开启。Claude Code 仅支持手动生成。";
 "settings.localData" = "本机数据";
 "settings.taste" = "听歌偏好";

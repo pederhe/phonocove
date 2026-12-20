@@ -999,7 +999,7 @@
 "music.cancel" = "Cancel generation";
 "music.cancelled" = "Generation cancelled.";
 "music.daily" = "Automatic update · at most once per 24 hours";
-"music.disclosure" = "Allow %@ to update picks automatically at most once every 24 hours? The service may receive music details, listening summaries and preferences, and use your allowance. You can turn this off in Recommendation Settings.";
+"music.disclosure" = "Allow %@ to update picks and station ideas automatically at most once every 24 hours? The service may receive music details, listening summaries and preferences, and use your allowance. You can turn this off in Recommendation Settings.";
 "music.enable" = "Enable automatic updates";
 "music.play" = "Play recommendations";
 "forYou.stop" = "End recommendations";
@@ -1036,7 +1036,16 @@
 
 "music.stations" = "Personal stations";
 "music.newStation" = "New station…";
-"music.stationHelp" = "Describe what you’d like to hear. AI will pick music in the background. You can save up to eight stations.";
+"music.stationHelp" = "Describe what you’d like to hear or try a random idea and edit it. Click Create Station to have AI pick music in the background. Save up to eight stations.";
+"music.stationPreference" = "Station preferences";
+"music.randomIdea" = "Random Idea";
+"music.randomIdeaHelp" = "Fill in another idea locally. This won’t send a request or create a station.";
+"music.ideaArtist" = "Start with %@ and mix in similar artists I rarely listen to.";
+"music.ideaGenre" = "Play mostly %@, starting gently and gradually picking up the pace.";
+"music.ideaDecade" = "Take me back to the %@s, alternating familiar songs with tracks I rarely play.";
+"music.ideaRediscover" = "Rediscover music I haven’t played in a while. Try a different artist for each track.";
+"music.ideaEvening" = "Play a late-night set with sparse arrangements and gentle rhythms, ending on a quiet note.";
+"music.ideaMorning" = "Pick bright, upbeat tracks for a morning walk and weave in a few of my favorites.";
 "music.stationExample" = "Late night jazz with piano and bass";
 "music.createStation" = "Create Station";
 "music.moreLocal" = "Find more locally by artist or genre";
@@ -1138,7 +1147,7 @@
 "settings.provider" = "AI service";
 "settings.providerHint" = "Sign in with the official CLI. Selecting a service sends nothing. AI picks and station requests share music details, listening summaries, preferences and requests with the selected tool and may use your plan allowance.";
 "settings.daily" = "Automatic updates";
-"settings.dailyHint" = "Refresh picks in the background at most once every 24 hours.";
+"settings.dailyHint" = "Refresh picks and station ideas together in the background at most once every 24 hours.";
 "settings.manualHint" = "Select Codex or Antigravity for automatic updates. Claude Code supports manual requests only.";
 "settings.localData" = "Local data";
 "settings.taste" = "Listening preferences";

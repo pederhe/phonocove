@@ -1,11 +1,64 @@
 import AppKit
 
+final class StationEditor: NSView {
+    let input = NSTextField(frame: NSRect(x: 0, y: 2, width: 390, height: 70))
+    let shuffle = NSButton(title: L("music.randomIdea"), target: nil, action: nil)
+    private let ideas: [StationIdea]
+    private var remaining = [StationIdea]()
+    private var current: StationIdea?
+
+    init(ideas: [StationIdea]) {
+        self.ideas = ideas
+        super.init(frame: NSRect(x: 0, y: 0, width: 390, height: 112))
+        let label = NSTextField(labelWithString: L("music.stationPreference"))
+        label.font = .systemFont(ofSize: 13, weight: .medium)
+        label.sizeToFit()
+        label.frame.origin = NSPoint(x: 0, y: 94 - label.frame.height / 2)
+        addSubview(label)
+        shuffle.image = NSImage(systemSymbolName: "dice", accessibilityDescription: nil)
+        shuffle.imagePosition = .imageLeading
+        shuffle.bezelStyle = .rounded
+        shuffle.toolTip = L("music.randomIdeaHelp")
+        shuffle.isEnabled = !ideas.isEmpty
+        shuffle.target = self
+        shuffle.action = #selector(roll)
+        shuffle.sizeToFit()
+        shuffle.frame.origin = NSPoint(x: bounds.width - shuffle.frame.width, y: 94 - shuffle.frame.height / 2)
+        addSubview(shuffle)
+        input.placeholderString = L("music.stationExample")
+        input.setAccessibilityLabel(label.stringValue)
+        input.cell?.isScrollable = false
+        input.cell?.wraps = true
+        addSubview(input)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    @objc private func roll() {
+        if remaining.isEmpty { remaining = ideas.shuffled() }
+        if remaining.count > 1, remaining.last?.text == current?.text {
+            remaining.swapAt(0, remaining.count - 1)
+        }
+        guard let idea = remaining.popLast() else { return }
+        current = idea
+        input.stringValue = idea.text
+        window?.makeFirstResponder(input)
+        input.currentEditor()?.selectedRange = NSRange(location: idea.text.utf16.count, length: 0)
+    }
+
+    var request: StationIdea {
+        let text = String(input.stringValue.trimmingCharacters(in: .whitespacesAndNewlines).prefix(200))
+        return StationIdea(text: text, anchor: current?.text == text ? current?.anchor : nil)
+    }
+}
+
 extension Player {
     func chooseMusicProvider(_ provider: MusicProvider?) {
         guard provider != chosenProvider else { return }
         cancelMusicJob()
         prefs.musicProvider = provider?.rawValue
         prefs.updateDaily = false
+        scheduleDailyUpdate()
         page.needsDisplay = true
         if let provider {
             loadMusicCache()
@@ -25,11 +78,11 @@ extension Player {
             alert.addButton(withTitle: L("music.enable"))
             guard alert.runModal() == .alertSecondButtonReturn, chosenProvider == provider else { return }
             prefs.updateDaily = true
-            offerDailyUpdate()
         } else {
             prefs.updateDaily = false
             if music.task?.target == .automatic { cancelMusicJob() }
         }
+        scheduleDailyUpdate()
         save()
         settingsWindow?.reload(.recommendations)
     }
@@ -112,16 +165,15 @@ extension Player {
         let alert = NSAlert()
         alert.messageText = L("music.newStation")
         alert.informativeText = L("music.stationHelp")
-        let input = NSTextField(frame: NSRect(x: 0, y: 0, width: 390, height: 26))
-        input.placeholderString = L("music.stationExample")
-        alert.accessoryView = input
+        let editor = StationEditor(ideas: stationIdeas())
+        alert.accessoryView = editor
         alert.addButton(withTitle: L("music.createStation"))
         alert.addButton(withTitle: L("action.cancel"))
-        alert.window.initialFirstResponder = input
+        alert.window.initialFirstResponder = editor.input
         alert.beginSheetModal(for: window) { response in
             guard response == .alertFirstButtonReturn, self.chosenProvider == provider else { return }
-            let request = String(input.stringValue.trimmingCharacters(in: .whitespacesAndNewlines).prefix(200))
-            if !request.isEmpty { self.requestMusic(.station(request)) }
+            let request = editor.request
+            if !request.text.isEmpty { self.requestMusic(.station(request.text), anchor: request.anchor) }
         }
     }
 
@@ -179,6 +231,7 @@ extension Player {
             if response == .alertThirdButtonReturn {
                 value = MusicTaste(note: value.note)
                 self.music.cache.lessOften = nil
+                self.music.cache.daily?.stationIdeas = nil
                 self.music.later = [:]
             } else { value.note = String(note.stringValue.prefix(300)) }
             self.music.cache.taste = value

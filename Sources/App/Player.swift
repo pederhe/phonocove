@@ -383,9 +383,6 @@ final class Player: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearchF
                 s.selectionOrigin = 0
                 s.catalog = result
                 if ready { s.curator?.libraryChanged() }
-                if ready && mode < 2 && q.isEmpty && filter == .any && !result.albums.isEmpty {
-                    s.offerDailyUpdate()
-                }
                 if mode == 2 && focus != nil && result.profile == nil {
                     s.artistID = nil
                     s.quality = .any
