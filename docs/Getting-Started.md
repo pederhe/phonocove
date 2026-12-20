@@ -57,7 +57,7 @@ Click **Organize Library** after your first music import to check edition and tr
 
 ## Listening Journal and For You
 
-Open **For You** in the sidebar for local or cached picks. During a NAS scan, you can browse indexed music while progress appears beside the page title. Opening this page leaves your queue intact and makes no AI requests. Click a cover to start there, or choose **Play All** to hear the picks in order. Playback stays on this page and stops after the last pick. You can restore your previous queue here. The random listening modes keep your last selection. In **Favorites**, use **Favorite Albums** and **Rated Songs** to browse your collection.
+PhonoCove opens to **For You** on each launch, showing local or saved picks. During a NAS scan, you can browse indexed music while progress appears beside the page title. Opening this page leaves your queue intact and makes no AI requests. Click a cover to start there, or choose **Play All** to hear the picks in order. Playback stays on this page and stops after the last pick. You can restore your previous queue here. The random listening modes keep your last selection. In **Favorites**, use **Favorite Albums** and **Rated Songs** to browse your collection.
 
 To record detailed history, turn on the listening journal in **Settings → Data & Privacy**. **Recently Played → Listening summary** covers the last 1,024 ended plays. Clearing the journal leaves favorites, recent items and standard counts intact.
 

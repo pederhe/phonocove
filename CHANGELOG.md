@@ -1,5 +1,10 @@
 # Changelog · 更新记录
 
+## Unreleased · 尚未发布
+
+- PhonoCove now opens to **For You** and restores your queue and position without starting playback.
+- 每次启动留声湾时默认显示「为你推荐」，恢复队列和播放进度，等待你手动播放。
+
 ## 3.3.0 — Personal Station Ideas
 
 - Click **Random Idea** in **New station** to fill in a listening preference. Roll again or edit the text before creating the station. The dice work locally, even before the first AI update.

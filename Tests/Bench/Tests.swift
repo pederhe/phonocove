@@ -252,6 +252,7 @@
                 print("Verified language", expected)
             }
             checkAlbums()
+            precondition(section == recommendationsSection && currentStation == nil)
             precondition(demoRoot == homeDir.appendingPathComponent("留声湾试听", isDirectory: true))
             if env["CHECK_IMPORT_TIP"] != nil {
                 let defaults = UserDefaults.standard, key = Self.curationOfferKey
@@ -398,6 +399,7 @@
                 return true
             }
             if env["CHECK_DISCS"] != nil {
+                navigate(1)
                 wait({ !self.library.scanning && self.catalog.display.count == 32 }) {
                     precondition(self.catalog.albums.count == 1)
                     self.prefs.style = 1
@@ -421,6 +423,7 @@
                 return true
             }
             if let directory = env["DOP_INDEX"] {
+                navigate(1)
                 self.library.add([URL(fileURLWithPath: directory, isDirectory: true)])
                 wait({ !self.library.scanning && self.catalog.display.count == 3 }) {
                     let sources = self.catalog.display
@@ -600,10 +603,12 @@
                 return true
             }
             if let path = env["SILENT_TEST"] {
+                navigate(1)
                 wait({ self.catalog.display.count == 50000 }) { delay(1) { self.measure(path) } }
                 return true
             }
             if env["BENCH"] != nil {
+                navigate(1)
                 wait({ self.catalog.albums.count == 5000 }) {
                     print("loaded", ProcessInfo.processInfo.systemUptime - t0, self.catalog.display.count)
                     let drawStart = ProcessInfo.processInfo.systemUptime
@@ -668,6 +673,7 @@
                 return true
             }
             if env["CHECK_SMART"] != nil {
+                navigate(1)
                 wait({ self.catalog.display.count == 3 && !self.library.scanning }) {
                     self.prefs.style = 1
                     self.applyAppearance()
@@ -716,9 +722,12 @@
                 return true
             }
             if env["RESTORE"] != nil {
-                wait({ self.catalog.display.count == 3 }) {
+                wait({ !self.pendingRestore && self.catalog.picks != nil && !self.library.scanning }) {
+                    precondition(self.section == recommendationsSection && self.music.task == nil)
                     precondition(self.now != nil && self.queue.count == 3 && self.prefs.liked.count == 1 && !self.playing)
-                    print("Restored state", self.position)
+                    precondition(abs(self.position - 3.2) < 0.01)
+                    snap("startup-for-you")
+                    print("Restored queue and position on For You", self.position)
                     NSApp.terminate(nil)
                 }
                 return true
@@ -730,6 +739,8 @@
                 self.window.setContentSize(NSSize(width: 1210, height: self.root.bounds.height))
                 self.layout()
                 snap("empty")
+                precondition(self.section == recommendationsSection && self.music.task == nil && !self.playing)
+                precondition(self.root.hits.contains { $0.tip == L("forYou.settings") })
                 let demoButton = self.page.hits.first { $0.tip.contains(L("browse.addLocalDemoTracksWithoutStarting")) }!
                 demoButton.click()
                 wait({ self.catalog.display.count == 3 && !self.library.scanning }) {

@@ -40,7 +40,7 @@
             precondition(Fidelity.cd.matches(sample) && Fidelity.alac.matches(sample))
             let old = try! JSONDecoder().decode(ListInfo.self, from: Data(#"{"name":"收藏","ids":["A"]}"#.utf8))
             precondition(old.rule == nil && old.ids == ["A"])
-            let original = prefs
+            let original = prefs, originalSection = section
             prefs.organization = rules
             section = 0
             grid = false
@@ -49,6 +49,7 @@
             let stored = try! JSONDecoder().decode(Settings.self, from: JSONEncoder().encode(prefs))
             precondition(stored.organization?.joined == rules.joined && stored.grid && stored.recentGrid == false)
             prefs = original
+            section = originalSection
             print("Album grouping, disc boundaries, preferred editions, manual joins/splits and independent layouts passed")
         }
     }

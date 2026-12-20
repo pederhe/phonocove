@@ -174,7 +174,8 @@ final class Player: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearchF
     var shelfArtistY: CGFloat = 0
     var shelfReady = false
     var checkingCovers = false, checkedCovers = false
-    var section = 1, previous = 1, folder = "", collapsed = Set<String>()
+    var section = recommendationsSection, previous = recommendationsSection
+    var folder = "", collapsed = Set<String>()
     var detail: Album? { didSet { selectedRows.removeAll(); selectionOrigin = 0 } }
     var quality: Fidelity = .any
     var artistID: String?, artistTab: ArtistTab = .records, newestFirst = true
