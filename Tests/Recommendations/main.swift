@@ -85,6 +85,10 @@ for i in 1...8 {
     another.request = String(i)
     precondition(cache.saveStation(another) == (i < 8))
 }
+let order = cache.stations!.map(\.request)
+let refresh = MusicStation(request: "Jazz", plan: suggestion, labels: [label])
+precondition(cache.saveStation(refresh) && cache.stations!.map(\.request) == order)
+precondition(cache.stations?.last?.id == refresh.id)
 print("Stations: local rules, cache, replacement and storage limit passed")
 
 func rpc(_ method: String, _ params: MusicRPC.Object = [:]) throws -> MusicRPC.Object {

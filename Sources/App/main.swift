@@ -46,6 +46,16 @@ extension Player {
         root.paint = { [weak self] c in self?.background(c) }
         side.paint = { [weak self] c in self?.paintSide(c) }
         page.paint = { [weak self] c in self?.paintPage(c) }
+        stationSpinner.style = .spinning
+        stationSpinner.controlSize = .small
+        stationSpinner.isDisplayedWhenStopped = false
+        page.addSubview(stationSpinner)
+        _ = NotificationCenter.default.addObserver(
+            forName: NSView.boundsDidChangeNotification, object: scroll.contentView, queue: .main
+        ) { [weak self] _ in
+            guard let self, self.music.task?.station != nil else { return }
+            self.layoutNotices()
+        }
         for field in [albumTitleField, albumInfoField] {
             field.isSelectable = true
             field.usesSingleLineMode = true
@@ -443,6 +453,7 @@ extension Player {
             }
         }
         layoutAlbumText()
+        layoutStationProgress()
         if mini {
             bar.frame = root.bounds
         } else {

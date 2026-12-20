@@ -54,13 +54,14 @@ extension Player {
     private var stationTop: CGFloat { catalog.picks == nil ? 202 : pickSize + 130 }
     var recommendationHeight: CGFloat {
         if let station = currentStation { return 116 + CGFloat(station.plan.choices.count) * 106 }
-        let rows = max(1, (min(8, music.cache.stations?.count ?? 0) + stationColumns - 1) / stationColumns)
+        let rows = max(1, (music.stationCards.count + stationColumns - 1) / stationColumns)
         return stationTop + 48 + CGFloat(rows) * 80
     }
 
     // The previous picks remain playable. Only the small cancel button stops a running job.
     private func generationControl(_ c: Surface, right: CGFloat, station: MusicStation? = nil) -> CGFloat {
         if let job = music.task {
+            if let request = job.station, station?.request != request { return right }
             let status = job.station == nil ? L("music.generating") : L("music.updatingStation")
             let span = width(status, 13, .medium) + 38
             label(status, R(x: right - span, y: 0, width: span - 32, height: 32), 13, linkBlue, .medium)
@@ -77,6 +78,14 @@ extension Player {
             label(text, R(x: right - span, y: 0, width: span, height: 32), 13, pale, .medium)
             return right - span - 10
         }
+        if let station, let failed = music.failedStation, failed.station == station.request {
+            let retry = L("sharing.retry")
+            let span = width(retry, 13, .medium) + 44
+            c.pill(retry, "arrow.clockwise", R(x: right - span, y: 0, width: span, height: 32)) {
+                self.retryMusic(failed)
+            }
+            return right - span - 10
+        }
         let needsSetup = chosenProvider == nil
         let text = needsSetup ? L("forYou.configure") : (station == nil ? L("music.generate") : L("music.refreshStation"))
         let span = width(text, 13, .medium) + 44
@@ -91,7 +100,7 @@ extension Player {
 
     func recommendationPage(_ c: Surface) {
         // Keep the first-run import and demo controls under the For You header.
-        if library.roots.isEmpty && library.tracks.isEmpty && music.cache.stations?.isEmpty != false {
+        if library.roots.isEmpty && library.tracks.isEmpty && music.stationCards.isEmpty {
             welcomePage(c)
             return
         }
@@ -169,8 +178,8 @@ extension Player {
         let span = width(new, 13, .medium) + 44
         label(L("music.stations"), R(x: 0, y: y, width: w - span - 10, height: 32), 19, ink, .semibold)
         c.pill(new, "plus", R(x: w - span - 2, y: y, width: span, height: 32)) { self.newStation() }
-        let stations = (music.cache.stations ?? []).prefix(8)
-        if stations.isEmpty {
+        let cards = music.stationCards
+        if cards.isEmpty {
             let a = R(x: 1, y: y + 45, width: w - 2, height: 68)
             box(a, 11, c.hover == c.hits.count ? selectionFill : soft)
             icon("radio", R(x: 18, y: a.minY, width: 26, height: a.height), 20, linkBlue)
@@ -179,26 +188,102 @@ extension Player {
             icon("chevron.right", R(x: w - 39, y: a.minY, width: 22, height: a.height), 12, pale)
             c.tap(a, L("music.stationHelp")) { self.newStation() }
         }
-        for (i, station) in stations.enumerated() {
-            let size = floor((w - 2 - CGFloat(stationColumns - 1) * 14) / CGFloat(stationColumns))
-            let x = 1 + CGFloat(i % stationColumns) * (size + 14)
-            let a = R(x: x, y: y + 45 + CGFloat(i / stationColumns) * 80, width: size, height: 68)
-            let active = station.id == lucky.stationID
-            box(a, 11, active || c.hover == c.hits.count ? selectionFill : soft,
-                active ? linkBlue.withAlphaComponent(0.55) : nil)
-            icon(active && playing ? "waveform" : "radio", R(x: x + 15, y: a.minY, width: 26, height: a.height), 20, linkBlue)
-            label(station.request, R(x: x + 54, y: a.minY + 12, width: size - 138, height: 23), 14, ink, .semibold)
-            let summary = stationSummary(station.plan)
-            let subtitle = active ? stationStatus + " · " + summary : summary
-            label(subtitle, R(x: x + 54, y: a.minY + 35, width: size - 138, height: 19),
-                  12, active ? linkBlue : pale, active ? .medium : .regular)
-            c.tap(a, station.request, menu: { self.stationActions(station).show() }) { self.showStation(station.request) }
+        for (i, card) in cards.enumerated() {
+            stationCard(c, stationFrame(i), card.request, card.station)
+        }
+    }
+
+    private func stationFrame(_ index: Int) -> R {
+        let columns = stationColumns
+        let size = floor((page.bounds.width - 2 - CGFloat(columns - 1) * 14) / CGFloat(columns))
+        return R(x: 1 + CGFloat(index % columns) * (size + 14), y: stationTop + 45 + CGFloat(index / columns) * 80,
+                 width: size, height: 68)
+    }
+
+    private func stationFrame(for request: String) -> R? {
+        guard section == recommendationsSection, !mini, !full, currentStation == nil,
+              let i = music.stationCards.firstIndex(where: { $0.request == request }) else { return nil }
+        return stationFrame(i)
+    }
+
+    func stationCardVisible(_ request: String) -> Bool {
+        guard let frame = stationFrame(for: request) else { return false }
+        return page.visibleRect.contains(frame.insetBy(dx: 1, dy: 1))
+    }
+
+    func revealStationCard(_ request: String) {
+        if let frame = stationFrame(for: request) { page.scrollToVisible(frame) }
+    }
+
+    // Animate only the native indicator. The album grid needn't redraw on each frame.
+    func layoutStationProgress() {
+        guard let request = music.task?.station, let frame = stationFrame(for: request) else {
+            stationSpinner.stopAnimation(nil)
+            return
+        }
+        let updating = music.cache.stations?.contains { $0.request == request } == true
+        let status = updating ? L("music.updatingStation") : L("music.stationPicking")
+        stationSpinner.setAccessibilityLabel(request + " · " + status)
+        stationSpinner.toolTip = request
+        stationSpinner.frame = R(x: frame.minX + (updating ? 66 : 26), y: frame.minY + (updating ? 37 : 26),
+                                 width: 16, height: 16)
+        stationSpinner.startAnimation(nil)
+    }
+
+    private func stationCard(_ c: Surface, _ a: R, _ request: String, _ station: MusicStation?) {
+        let pending = music.task?.station == request
+        let failed = music.failedStation?.station == request ? music.failedStation : nil
+        let active = station.map { $0.id == lucky.stationID } ?? false
+        let highlighted = active || (station != nil && c.hover == c.hits.count)
+        let border = active || pending ? linkBlue.withAlphaComponent(0.55) : nil
+        box(a, 11, highlighted ? selectionFill : soft, border)
+        let art = R(x: a.minX + 13, y: a.minY + 13, width: 42, height: 42)
+        if let key = station?.plan.choices.first?.keys.first, let track = catalog.byID[key] {
+            cover(track, art, 7)
+        } else {
+            box(art, 7, linkBlue.withAlphaComponent(0.10))
+            if station != nil { icon("radio", art, 19, linkBlue) }
+            else if failed != nil { icon("exclamationmark.circle", art, 19, .systemOrange) }
+        }
+
+        let retry = L("sharing.retry")
+        let retryWidth = failed == nil ? 0 : width(retry, 13, .medium) + 24
+        let right = a.maxX - (station == nil ? 44 : 84)
+        let x = a.minX + 66
+        let span = right - retryWidth - x - 4
+        label(request, R(x: x, y: a.minY + 12, width: span, height: 23), 14, ink, .semibold)
+        var parts = [String]()
+        if pending { parts.append(station == nil ? L("music.stationPicking") : L("music.updatingStation")) }
+        else if failed != nil { parts.append(station == nil ? L("music.stationCreateFailed") : L("music.stationUpdateFailed")) }
+        else if active { parts.append(stationStatus) }
+        if let station { parts.append(stationSummary(station.plan)) }
+        let offset: CGFloat = pending && station != nil ? 21 : 0
+        let warning = dark ? rgb(0xFFBD57) : rgb(0xA75300)
+        let tint = failed != nil ? warning : (active || pending ? linkBlue : pale)
+        label(parts.joined(separator: " · "), R(x: x + offset, y: a.minY + 35, width: span - offset, height: 19),
+              12, tint, active || pending || failed != nil ? .medium : .regular)
+
+        let more = R(x: a.maxX - 40, y: a.midY - 16, width: 32, height: 32)
+        if let station {
+            c.tap(a, request, menu: { self.stationActions(station).show() }) { self.showStation(request) }
             let play = R(x: a.maxX - 78, y: a.midY - 17, width: 34, height: 34)
             box(play, 17, buttonFill)
             icon(active && playing ? "pause.fill" : "play.fill", play, 14, .white)
             c.tap(play, active ? stationAction : L("forYou.playStation")) { self.toggleStation(station) }
-            c.button("ellipsis", R(x: a.maxX - 40, y: a.midY - 16, width: 32, height: 32), 14, ink,
-                     station.request) { self.stationActions(station).show() }
+            c.button("ellipsis", more, 14, ink, request) { self.stationActions(station).show() }
+        } else if let failed {
+            c.button("xmark", more, 12, pale, L("action.close")) {
+                guard self.music.failedStation === failed else { return }
+                self.music.failedStation = nil
+                if self.issue.kind == .musicFailure { self.issue.dismiss() }
+            }
+        } else if let job = music.task {
+            c.button("xmark.circle", more, 16, pale, L("music.cancel")) { self.cancelGeneration(job) }
+        }
+        if let failed {
+            c.pill(retry, "", R(x: right - retryWidth, y: a.midY - 15, width: retryWidth - 4, height: 30)) {
+                self.retryMusic(failed)
+            }
         }
     }
 
@@ -253,7 +338,8 @@ extension Player {
         }
         _ = generationControl(c, right: w - playWidth - 12, station: station)
         label(station.request, R(x: 1, y: 44, width: w - 2, height: 30), 21, ink, .bold)
-        let status = active ? stationStatus + " · " : ""
+        let status = music.failedStation?.station == station.request ? L("music.stationUpdateFailed") + " · "
+            : active ? stationStatus + " · " : ""
         label(status + stationSummary(plan), R(x: 1, y: 76, width: w - 2, height: 20), 13, active ? linkBlue : pale)
         for (i, item) in plan.choices.enumerated() {
             let row = R(x: 1, y: 110 + CGFloat(i) * 106, width: w - 2, height: 96)

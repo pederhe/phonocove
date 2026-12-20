@@ -224,13 +224,17 @@ extension Player {
         let corner = R(x: 0, y: full ? 56 : 158, width: bounds.width - 34, height: bounds.height)
         issue.place(in: mini ? bottom : corner, compact: mini, visible: true)
         feedback.place(in: bottom, compact: mini, visible: !mini || issue.isHidden)
-        activity.place(in: bottom, compact: mini, visible: feedback.isHidden && (!mini || issue.isHidden))
+        let onCard = music.task?.station.map(stationCardVisible) ?? false
+        activity.place(in: bottom, compact: mini, visible: !onCard && feedback.isHidden && (!mini || issue.isHidden))
     }
 
     func updateActivity() {
         if let job = music.task {
-            activity.show(job.station == nil ? L("music.generating") : L("music.updatingStation"), .progress,
-                          action: (L("action.cancel"), { $0.cancelGeneration(job) }))
+            let progress = job.station.map { request in
+                let name = request.count > 28 ? String(request.prefix(28)) + "…" : request
+                return L("music.stationProgress", name)
+            } ?? L("music.generating")
+            activity.show(progress, .progress, action: (L("action.cancel"), { $0.cancelGeneration(job) }))
         } else if library.scanning {
             activity.show(library.status, .progress, action: (L("menu.stopScan"), { $0.library.cancel() }))
         } else {

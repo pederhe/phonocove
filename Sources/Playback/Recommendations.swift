@@ -8,10 +8,12 @@ final class MusicJob {
     let client = MusicCLI()
     let provider: MusicProvider
     let target: Target
+    let anchor: String?
 
-    init(_ provider: MusicProvider, _ target: Target) {
+    init(_ provider: MusicProvider, _ target: Target, anchor: String?) {
         self.provider = provider
         self.target = target
+        self.anchor = anchor
     }
 
     var station: String? {
@@ -25,6 +27,17 @@ struct MusicSession {
     var loaded = false, loading = false
     var dailyTimer: Timer?
     var task: MusicJob?
+    // Keep unfinished stations out of the playable, persisted cache.
+    var failedStation: MusicJob?
+
+    var stationCards: [(request: String, station: MusicStation?)] {
+        var cards = (cache.stations ?? []).prefix(8).map { (request: $0.request, station: Optional($0)) }
+        if let request = task?.station ?? failedStation?.station, !cards.contains(where: { $0.request == request }) {
+            cards.insert((request, nil), at: 0)
+        }
+        return cards
+    }
+
     var invoke: (MusicCLI, MusicProvider, String) throws -> Data = { try $0.invoke($1, prompt: $2) }
     var later = [String: Date]()
     var worker = DispatchQueue(label: "phonocove.recommendations", qos: .utility)
@@ -275,6 +288,7 @@ extension Player {
     func resetMusicCache() {
         dismissMusicNotices()
         cancelMusicJob()
+        music.failedStation = nil
         prefs.musicCacheSaved = false
         prefs.updateDaily = false
         scheduleDailyUpdate()
@@ -323,14 +337,39 @@ extension Player {
         message(L("music.cancelled"))
     }
 
+    func retryMusic(_ job: MusicJob) {
+        guard chosenProvider == job.provider else { return }
+        if job.station != nil && music.failedStation !== job { return }
+        guard music.task == nil else { message(L("music.working")); return }
+        requestMusic(job.target == .automatic ? .picks : job.target, anchor: job.anchor)
+    }
+
+    private func musicFailed(_ job: MusicJob, _ problem: String, providerError: Bool = false) {
+        if job.station != nil { music.failedStation = job }
+        music.task = nil
+        if job.station != nil || providerError {
+            message(problem, .musicFailure, action: (L("sharing.retry"), { $0.retryMusic(job) }))
+        } else {
+            message(problem)
+        }
+    }
+
     func requestMusic(_ target: MusicJob.Target = .picks, anchor: String? = nil) {
         guard let provider = chosenProvider, music.loaded, music.task == nil else { return }
         if target == .automatic {
             guard prefs.updateDaily == true, provider != .claude, music.cache.autoDue else { return }
         }
         guard !catalog.byID.entries.isEmpty else { message(L("lucky.empty")); return }
+        let job = MusicJob(provider, target, anchor: anchor)
+        if let request = job.station {
+            let stations = music.cache.stations ?? []
+            guard stations.count < 8 || stations.contains(where: { $0.request == request }) else {
+                message(L("music.stationLimit"))
+                return
+            }
+            music.failedStation = nil
+        }
         dismissMusicNotices()
-        let job = MusicJob(provider, target)
         music.task = job
 
         // Capture the selection at the click, even if the user navigates away while the journal loads.
@@ -343,15 +382,14 @@ extension Player {
                 guard !job.client.isCancelled else { return }
                 let item = try? MusicRequest.prepare(index: index, wall: wall, state: state,
                     listens: rows, offline: offline, request: job.station ?? "", taste: taste, lessOften: lessOften,
-                    anchor: anchor)
+                    anchor: job.anchor)
                 DispatchQueue.main.async {
                     guard self.music.task === job else { return }
                     guard let item else {
-                        self.music.task = nil
-                        self.message(L("music.noCandidates"))
+                        self.musicFailed(job, L("music.noCandidates"))
                         return
                     }
-                    self.runMusic(item, job: job, anchor: anchor)
+                    self.runMusic(item, job: job)
                 }
             }
         }
@@ -359,10 +397,9 @@ extension Player {
         else { prepare([]) }
     }
 
-    private func runMusic(_ item: MusicRequest, job: MusicJob, anchor: String?) {
+    private func runMusic(_ item: MusicRequest, job: MusicJob) {
         guard item.revision == catalog.byID.revision, chosenProvider == job.provider else {
-            cancelMusicJob()
-            message(L("music.stale"))
+            musicFailed(job, L("music.stale"))
             return
         }
         music.cache.lastAttempt = Date()
@@ -378,18 +415,19 @@ extension Player {
             }
             DispatchQueue.main.async {
                 guard self.music.task === job else { return }
-                self.music.task = nil
                 guard self.chosenProvider == job.provider, item.revision == self.catalog.byID.revision else {
-                    self.message(L("music.stale"))
+                    self.musicFailed(job, L("music.stale"))
                     return
                 }
                 switch outcome {
                 case .success(var plan):
                     if let request = job.station {
                         let radio = MusicStation(request: request, plan: plan, labels: item.labels)
-                        guard self.music.cache.saveStation(radio) else { self.message(L("music.stationLimit")); return }
+                        let saved = self.music.cache.saveStation(radio)
+                        self.music.task = nil
+                        guard saved else { self.message(L("music.stationLimit")); return }
                         self.storeMusicCache(refreshPicks: false)
-                        if self.section == recommendationsSection { self.layout() }
+                        if self.stationCardVisible(request) { return }
                         let id = radio.id
                         self.message(L("music.stationReady"), .success, seconds: 5, action: (L("action.play"), { p in
                             guard let station = p.music.cache.stations?.first(where: { $0.id == id }) else { return }
@@ -397,6 +435,7 @@ extension Player {
                         }))
                         return
                     }
+                    self.music.task = nil
                     var taste = self.music.cache.taste ?? MusicTaste()
                     taste.learn(plan, from: item.labels, evidence: item.evidence)
                     self.music.cache.taste = taste
@@ -412,11 +451,7 @@ extension Player {
                 case .failure(let error):
                     let missing = (error as? MusicCLI.Failure) == .missing
                     let problem = missing ? L("music.missing", job.provider.title) : L("music.failed")
-                    let retry: MusicJob.Target = job.target == .automatic ? .picks : job.target
-                    self.message(problem, .musicFailure, action: (L("sharing.retry"), { p in
-                        guard p.chosenProvider == job.provider, p.music.task == nil else { return }
-                        p.requestMusic(retry, anchor: anchor)
-                    }))
+                    self.musicFailed(job, problem, providerError: true)
                 }
             }
         }

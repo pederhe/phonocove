@@ -43,6 +43,9 @@ extension Player {
             fatalError("Background picks timeout at \(line)")
         }
         let previous = music.cache.daily!.created, queueBefore = prefs.queue, track = now?.id
+        let demoPicks = music.cache.daily!.choices.enumerated().map {
+            ["id": $0.offset + 1, "reason": $0.element.reason] as [String: Any]
+        }
         let original = music.invoke
         defer {
             chooseMusicProvider(nil)
@@ -53,7 +56,7 @@ extension Player {
             precondition(!Thread.isMainThread && provider == .codex && !prompt.contains(homeDir.path))
             started.signal()
             precondition(resume.wait(timeout: .now() + 10) == .success)
-            return Data(#"{"picks":[{"id":1,"reason":"updated"}]}"#.utf8)
+            return try JSONSerialization.data(withJSONObject: ["picks": demoPicks])
         }
         chooseMusicProvider(.codex)
         precondition(stationIdeas().count >= 3 && music.task == nil)
@@ -73,7 +76,7 @@ extension Player {
         precondition(!page.hits.contains { $0.tip == L("music.generate") })
         precondition(page.hits.contains { $0.tip == L("artistEdit.playAll") })
         resume.signal()
-        await until { catalog.picks?.choices.first?.reason == "updated" }
+        await until { music.cache.daily?.created != previous && catalog.picks?.created == music.cache.daily?.created }
         precondition(music.task == nil && !music.cache.autoDue && window.attachedSheet == nil)
         precondition(activity.isHidden && !feedback.isHidden && feedback.kind == .success)
         precondition(feedback.button.title == L("action.play") && feedback.frame.height >= 52)
@@ -132,7 +135,8 @@ extension Player {
         resume.signal()
 
         // Station refresh and creation use the same non-modal path, even after leaving the page.
-        let station = music.cache.stations!.first!
+        let station = music.cache.stations!.last!
+        let order = music.cache.stations!.map(\.request)
         music.invoke = { _, provider, prompt in
             precondition(!Thread.isMainThread && provider == .claude && prompt.contains(station.request))
             return Data(#"{"picks":[{"id":2,"reason":"station updated"}]}"#.utf8)
@@ -143,10 +147,33 @@ extension Player {
         await until { currentStation?.plan.choices.first?.reason == "station updated" }
         precondition(window.attachedSheet == nil && music.cache.stations?.count == 2)
         let updated = currentStation!
-        music.invoke = { _, _, _ in Data(#"{"picks":[{"id":1,"reason":"menu refresh"}]}"#.utf8) }
-        (stationActions(updated).item(withTitle: L("music.refreshStation")) as! MenuAction).activate()
-        await until { currentStation?.plan.choices.first?.reason == "menu refresh" }
         showStation(nil)
+        music.invoke = { _, _, _ in
+            started.signal()
+            precondition(resume.wait(timeout: .now() + 10) == .success)
+            return Data("invalid".utf8)
+        }
+        (stationActions(updated).item(withTitle: L("music.refreshStation")) as! MenuAction).activate()
+        precondition(music.stationCards.map(\.request) == order && music.stationCards.last?.station?.id == updated.id)
+        await until { started.wait(timeout: .now()) == .success }
+        snap("station-updating", nil)
+        let oldFrame = page.hits.first { $0.tip == updated.request }!.r
+        precondition(oldFrame.contains(stationSpinner.frame) && activity.isHidden)
+        page.hits.first { $0.tip == L("forYou.playStation") && oldFrame.contains($0.r) }!.click()
+        let playingTrack = now?.id
+        precondition(playing && activeStation?.id == updated.id)
+        resume.signal()
+        await until { music.task == nil }
+        precondition(music.failedStation?.station == updated.request && activeStation?.id == updated.id)
+        issue.dismiss()
+        snap("station-update-failed", nil)
+        music.invoke = { _, _, _ in Data(#"{"picks":[{"id":1,"reason":"menu refresh"}]}"#.utf8) }
+        page.hits.first { $0.tip == L("sharing.retry") && oldFrame.contains($0.r) }!.click()
+        await until { music.task == nil }
+        precondition(music.stationCards.map(\.request) == order && music.failedStation == nil)
+        precondition(music.cache.stations?.last?.plan.choices.first?.reason == "menu refresh")
+        precondition(playing && now?.id == playingTrack)
+        restoreLucky(resume: false)
         chooseMusicProvider(.agy)
         music.invoke = { _, provider, prompt in
             precondition(provider == .agy && prompt.contains("Piano trio"))
@@ -175,18 +202,18 @@ extension Player {
         precondition(music.task == nil)
         navigate(recommendationsSection)
         await until { catalog.hasDailyPicks && catalog.albums.count == 3 }
-        let texts = [L("music.ideaEvening"), L("music.ideaMorning"), L("music.ideaRediscover")]
+        let texts = [L("music.stationExample"), L("music.ideaMorning"), L("music.ideaRediscover")]
         prefs.updateDaily = true
         music.invoke = { _, provider, prompt in
             precondition(!Thread.isMainThread && provider == .agy && prompt.contains("stationIdeas"))
             return try JSONSerialization.data(withJSONObject: [
-                "picks": [["id": 1, "reason": "automatic"]],
+                "picks": demoPicks,
                 "stationIdeas": texts.enumerated().map { ["text": $0.element, "anchor": $0.offset + 1] }
             ] as [String: Any])
         }
         scheduleDailyUpdate()
         music.dailyTimer!.fire()
-        await until { music.task == nil && catalog.picks?.choices.first?.reason == "automatic" }
+        await until { music.task == nil && music.cache.daily?.created != saved && catalog.picks?.created == music.cache.daily?.created }
         precondition(!music.cache.autoDue && music.dailyTimer!.fireDate.timeIntervalSinceNow > 86_000)
         precondition(stationIdeas().map(\.text) == texts)
         requestMusic(.automatic)
@@ -221,6 +248,70 @@ extension Player {
         setDailyUpdates(false)
         precondition(music.dailyTimer == nil && music.cache.stations?.count == 3)
         precondition(window.attachedSheet == nil && music.task == nil && !playing && prefs.queue == queueBefore)
+
+        // Submit the sheet, hold the worker and inspect the actual card before any result arrives.
+        window.setContentSize(NSSize(width: 1200, height: 860))
+        newStation()
+        await until { window.attachedSheet != nil }
+        let create = window.attachedSheet!
+        let draft = findEditor(create.contentView!)!
+        for _ in texts where draft.request.text != texts[0] { draft.shuffle.performClick(nil) }
+        let idea = draft.request
+        precondition(idea.text == texts[0] && idea.anchor != nil)
+        music.invoke = { _, _, _ in
+            started.signal()
+            precondition(resume.wait(timeout: .now() + 10) == .success)
+            throw MusicCLI.Failure.timeout
+        }
+        window.endSheet(create, returnCode: .alertFirstButtonReturn)
+        await until { started.wait(timeout: .now()) == .success }
+        precondition(music.stationCards.count == 4 && music.stationCards.first?.request == idea.text)
+        precondition(music.stationCards[0].station == nil && music.cache.stations?.count == 3)
+        precondition(stationCardVisible(idea.text) && activity.isHidden && !stationSpinner.isHidden)
+        snap("station-creating", nil)
+        let cancelCard = page.hits.first { $0.tip == L("music.cancel") }!
+        precondition(page.hits.filter { $0.tip == L("forYou.playStation") }.count == 3)
+        navigate(1)
+        precondition(!activity.isHidden && activity.text.contains(String(idea.text.prefix(28))))
+        navigate(recommendationsSection)
+        await until { catalog.hasDailyPicks }
+        precondition(stationCardVisible(idea.text) && music.task?.station == idea.text)
+        resume.signal()
+        await until { music.task == nil }
+        precondition(music.failedStation?.anchor == idea.anchor && music.cache.stations?.count == 3)
+        issue.dismiss()
+        snap("station-create-failed", nil)
+        music.invoke = { _, _, _ in try JSONSerialization.data(withJSONObject: ["picks": demoPicks]) }
+        let retryCard = page.hits.first { $0.tip == L("sharing.retry") }!
+        retryCard.click()
+        let retryJob = music.task!
+        cancelCard.click()
+        retryCard.click()
+        precondition(music.task === retryJob && retryJob.anchor == idea.anchor && music.stationCards.count == 4)
+        await until { music.task == nil }
+        precondition(music.cache.stations?.first?.request == idea.text && music.failedStation == nil)
+        precondition(music.stationCards.count == 4 && prefs.queue == queueBefore && !playing)
+        snap("station-created", nil)
+        let ready = page.hits.first { $0.tip == idea.text }!.r
+        precondition(ready.contains(cancelCard.r) && ready.contains(retryCard.r))
+        precondition(page.hits.contains { $0.tip == L("forYou.playStation") && ready.contains($0.r) })
+
+        window.setContentSize(NSSize(width: 940, height: 620))
+        let extra = MusicStation(request: texts[1], plan: updated.plan, labels: [])
+        precondition(music.cache.saveStation(extra))
+        let another = L("music.ideaEvening")
+        requestMusic(.station(another))
+        snap("station-creating-small", nil)
+        precondition(stationCardVisible(another) && music.stationCards.count == 6)
+        page.scrollToVisible(R(x: 0, y: page.bounds.height - 1, width: 1, height: 1))
+        precondition(!stationCardVisible(another) && !activity.isHidden)
+        revealStationCard(another)
+        precondition(stationCardVisible(another) && activity.isHidden)
+        page.hits.first { $0.tip == L("music.cancel") }!.click()
+        precondition(music.task == nil && music.failedStation == nil && music.stationCards.count == 5)
+        music.cache.stations?.removeAll { $0.id == extra.id }
+        window.setContentSize(NSSize(width: 1200, height: 790))
+        print("Station cards: immediate draft, in-place retry, playable refresh, cancellation and navigation passed")
         message(L("notice.unliked"), .success, seconds: 0.12)
         feedback.mouseEntered(with: NSEvent())
         try! await Task.sleep(nanoseconds: 200_000_000)

@@ -135,11 +135,17 @@ final class Player: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearchF
     var journal: ListeningJournal?
     var pickPage = 0
     var stationRequest: String?
+    let stationSpinner = NSProgressIndicator()
     var music = MusicSession() {
         didSet {
             if music.task !== oldValue.task { updateActivity() }
             guard section == recommendationsSection else { return }
-            if music.task !== oldValue.task || music.loading != oldValue.loading { page.needsDisplay = true }
+            if music.task?.station != oldValue.task?.station || music.failedStation !== oldValue.failedStation {
+                page.hover = nil
+                layout()
+            } else if music.task !== oldValue.task || music.loading != oldValue.loading {
+                page.needsDisplay = true
+            }
         }
     }
     let mcp = MCPAccess(directory: homeDir)

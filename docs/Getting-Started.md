@@ -69,6 +69,8 @@ For You samples full albums. The menu bar command also samples full albums from 
 
 Choose **New station** and describe the music you want, or click **Random Idea** to fill in a suggestion. Roll again or edit the text. Only **Create Station** sends the request to AI.
 
+A card appears immediately under **Personal stations** while AI picks the music. When the picks are ready, the same card shows the cover, track count and play button. You can keep listening to an existing station while it refreshes. If the request fails, click **Retry** on the card to reuse your description.
+
 **Get AI Picks** also suggests up to six station ideas based on a library sample, favorites, ratings and listening summaries. PhonoCove saves these locally and supplements short lists with ideas from your library and built-in examples. Rolling the dice uses no AI allowance.
 
 PhonoCove saves up to eight personal stations with their latest picks. Click a station card to review the picks and their descriptions. Use the card’s button to play, pause or resume. The active station is highlighted. Click its name in the playback bar to return to the station from another page. You can also ask for similar artists or genres locally. Click **Refresh with AI** in the station or its menu to update the picks in the background.

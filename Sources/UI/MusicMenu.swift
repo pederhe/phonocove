@@ -56,6 +56,7 @@ extension Player {
     func chooseMusicProvider(_ provider: MusicProvider?) {
         guard provider != chosenProvider else { return }
         cancelMusicJob()
+        music.failedStation = nil
         dismissMusicNotices()
         prefs.musicProvider = provider?.rawValue
         prefs.updateDaily = false
@@ -174,7 +175,13 @@ extension Player {
         alert.beginSheetModal(for: window) { response in
             guard response == .alertFirstButtonReturn, self.chosenProvider == provider else { return }
             let request = editor.request
-            if !request.text.isEmpty { self.requestMusic(.station(request.text), anchor: request.anchor) }
+            guard !request.text.isEmpty else { return }
+            self.requestMusic(.station(request.text), anchor: request.anchor)
+            guard self.music.task?.station == request.text else { return }
+            if self.mini { self.toggleMini() }
+            if self.section != recommendationsSection || self.full { self.navigate(recommendationsSection) }
+            if self.currentStation != nil { self.showStation(nil) }
+            self.revealStationCard(request.text)
         }
     }
 
@@ -194,6 +201,7 @@ extension Player {
         sub.option(L("music.deleteStation")) {
             guard self.confirm(L("music.deleteStation"), station.request, L("music.deleteStation")) else { return }
             if self.music.task?.station == station.request { self.cancelMusicJob() }
+            if self.music.failedStation?.station == station.request { self.music.failedStation = nil }
             self.dismissMusicNotices()
             self.music.cache.stations?.removeAll { $0.id == station.id }
             self.storeMusicCache()

@@ -1013,6 +1013,10 @@
 "forYou.unavailable" = "暂不可用";
 "music.empty" = "还没有推荐缓存";
 "music.generating" = "AI 选曲中…";
+"music.stationProgress" = "正在为「%@」选曲…";
+"music.stationPicking" = "AI 正在选曲…";
+"music.stationCreateFailed" = "创建失败";
+"music.stationUpdateFailed" = "更新失败";
 "music.updatingStation" = "正在更新电台…";
 "music.loading" = "正在加载推荐…";
 "music.working" = "AI 正在后台选曲…";

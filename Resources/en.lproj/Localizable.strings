@@ -1013,6 +1013,10 @@
 "forYou.unavailable" = "Unavailable";
 "music.empty" = "No saved recommendations yet";
 "music.generating" = "AI is picking…";
+"music.stationProgress" = "Picking music for “%@”…";
+"music.stationPicking" = "AI is picking music…";
+"music.stationCreateFailed" = "Creation failed";
+"music.stationUpdateFailed" = "Update failed";
 "music.updatingStation" = "Updating station…";
 "music.loading" = "Loading picks…";
 "music.working" = "AI is picking music in the background…";

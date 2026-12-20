@@ -182,9 +182,12 @@ struct MusicCache: Codable {
 
     mutating func saveStation(_ station: MusicStation) -> Bool {
         var list = stations ?? []
-        list.removeAll { $0.request == station.request }
-        guard list.count < 8 else { return false }
-        list.insert(station, at: 0)
+        if let index = list.firstIndex(where: { $0.request == station.request }) {
+            list[index] = station
+        } else {
+            guard list.count < 8 else { return false }
+            list.insert(station, at: 0)
+        }
         stations = list
         return true
     }
