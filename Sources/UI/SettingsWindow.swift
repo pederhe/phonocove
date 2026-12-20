@@ -188,6 +188,8 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     func showMessage(_ text: String) {
         guard text.isEmpty || window.isKeyWindow else { return }
         note.stringValue = text.isEmpty && pane == .output ? L("settings.outputHint") : text
+        note.font = .systemFont(ofSize: text.isEmpty ? 12 : 13, weight: text.isEmpty ? .regular : .medium)
+        note.textColor = text.isEmpty ? .secondaryLabelColor : .labelColor
         note.toolTip = note.stringValue
     }
 

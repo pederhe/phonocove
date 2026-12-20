@@ -191,7 +191,6 @@ extension Player {
             c.button("arrow.up.left.and.arrow.down.right", R(x: w - 37, y: 2, width: 28, height: 26), 11, ink, L("transport.returnToMainWindow")) {
                 self.toggleMini()
             }
-            if !banner.isEmpty { label(banner, R(x: 95, y: 1, width: w - 146, height: 21), 11, accent, .medium, .center) }
         }
     }
     func palette(_ t: Track) -> [Color] {

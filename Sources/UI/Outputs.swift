@@ -333,11 +333,11 @@ final class OutputPanel: NSViewController, NSMenuDelegate {
             DispatchQueue.main.async {
                 guard let player = self.player, player.prefs.uid == uid, !player.playing else { return }
                 guard available else {
-                    player.message(L("output.usbDeviceDisconnectedOrNoCompatible"))
+                    player.message(L("output.usbDeviceDisconnectedOrNoCompatible"), .warning)
                     return
                 }
                 guard player.prefs.gain > 0 else {
-                    player.message(L("output.phonocoveIsMutedDoPRemainsOff"))
+                    player.message(L("output.phonocoveIsMutedDoPRemainsOff"), .warning)
                     return
                 }
                 player.dopConfirmed = true

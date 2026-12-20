@@ -44,7 +44,7 @@ extension Player {
                 self.settingsWindow?.sourcesChanged()
                 self.redraw()
                 guard let path else {
-                    self.message(L("network.couldntConnectPressKInFinder"), seconds: 8)
+                    self.message(L("network.couldntConnectPressKInFinder"), .warning)
                     return
                 }
                 let volume = URL(fileURLWithPath: path, isDirectory: true)
@@ -69,12 +69,12 @@ extension Player {
             for url in panel.urls {
                 let path = url.standardizedFileURL.path
                 guard table.volume(for: path) != nil else {
-                    self.message(L("network.noNetworkShareDetectedConnectIn"), seconds: 8)
+                    self.message(L("network.noNetworkShareDetectedConnectIn"), .warning)
                     return
                 }
                 if let volume = self.library.network.volume(for: path),
                     self.library.network.state(volume, in: table) == .conflict {
-                    self.message(L("network.anotherShareIsUsingThisMount"), seconds: 8)
+                    self.message(L("network.anotherShareIsUsingThisMount"), .warning)
                     return
                 }
             }

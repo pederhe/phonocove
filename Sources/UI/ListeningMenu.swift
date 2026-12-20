@@ -4,7 +4,7 @@ extension Player {
     func listeningJournal() -> ListeningJournal {
         if let journal { return journal }
         let log = ListeningJournal(homeDir.appendingPathComponent("Listening.sqlite"))
-        log.onFailure = { [weak self] in self?.message(L("listens.error")) }
+        log.onFailure = { [weak self] in self?.message(L("listens.error"), .failure) }
         journal = log
         return log
     }
@@ -41,7 +41,7 @@ extension Player {
         guard self.confirm(L("listens.clear"), L("listens.confirm"), L("listens.clear")) else { return }
         self.cancelMusicJob()
         self.listeningRun = nil
-        self.listeningJournal().clear { ok in self.message(ok ? L("listens.cleared") : L("listens.error")) }
+        self.listeningJournal().clear { ok in self.message(ok ? L("listens.cleared") : L("listens.error"), ok ? .success : .failure) }
     }
 
     func showListeningSummary() {

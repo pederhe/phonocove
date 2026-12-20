@@ -225,7 +225,7 @@ extension Player {
                 let image = LocalCover.store(url, key)
                 DispatchQueue.main.async {
                     guard let self else { return }
-                    guard let image else { self.message(L("artistEdit.couldntReadOrSaveThisPhoto")); return }
+                    guard let image else { self.message(L("artistEdit.couldntReadOrSaveThisPhoto"), .failure); return }
                     var rules = self.artistRules
                     rules.photos[card.id] = key
                     self.changeArtists(rules)

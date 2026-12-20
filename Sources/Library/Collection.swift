@@ -128,7 +128,8 @@ extension Player {
         prefs.shelf.edits = edits
         save()
         recompute(index: true)
-        message(L("collection.updatedTrackInfoLocallyUndo", changes.count))
+        message(L("collection.updatedTrackInfoLocallyUndo", changes.count), .success, seconds: 5,
+                action: (L("menu.undo"), { $0.undoMetadataEdit() }))
     }
 
     func correctYears(_ items: [Track]) {

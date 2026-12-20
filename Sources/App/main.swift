@@ -36,7 +36,7 @@ extension Player {
         window.contentView = root
         window.center()
         window.delegate = self
-        for v in [rail, scroll, tree, bar, search, timeView] as [NSView] { root.addSubview(v) }
+        for v in [rail, scroll, tree, bar, search, timeView, activity, feedback, issue] as [NSView] { root.addSubview(v) }
         root.dragWindow = true
         bar.dragWindow = true
         timeView.wantsLayer = true
@@ -146,7 +146,7 @@ extension Player {
         updateNASStatus()
         library.load()
         restoreSharing()
-        if recordStore.unavailable { message(L("menu.couldntReadTrackIDsRestoreA"), seconds: 12) }
+        if recordStore.unavailable { message(L("menu.couldntReadTrackIDsRestoreA"), .failure) }
         #if DEBUG
             if testing() { return }
         #endif
@@ -336,7 +336,7 @@ extension Player {
             }
             add([local])
             message(L("menu.demoTracksAddedOpenAnAlbum"))
-        } catch { message(L("menu.couldntAddTheDemoTracksCheck")) }
+        } catch { message(L("menu.couldntAddTheDemoTracksCheck"), .failure) }
     }
     func toggleFull() {
         if mini {
@@ -449,6 +449,7 @@ extension Player {
             let bw = min(w - left - 22, 1080)
             bar.frame = R(x: left + (w - left - 34 - bw) / 2, y: h - 85, width: bw, height: 78)
         }
+        layoutNotices()
         redraw()
     }
     func tick() { timeView.needsDisplay = true }

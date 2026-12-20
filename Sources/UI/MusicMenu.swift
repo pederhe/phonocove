@@ -56,6 +56,7 @@ extension Player {
     func chooseMusicProvider(_ provider: MusicProvider?) {
         guard provider != chosenProvider else { return }
         cancelMusicJob()
+        dismissMusicNotices()
         prefs.musicProvider = provider?.rawValue
         prefs.updateDaily = false
         scheduleDailyUpdate()
@@ -193,6 +194,7 @@ extension Player {
         sub.option(L("music.deleteStation")) {
             guard self.confirm(L("music.deleteStation"), station.request, L("music.deleteStation")) else { return }
             if self.music.task?.station == station.request { self.cancelMusicJob() }
+            self.dismissMusicNotices()
             self.music.cache.stations?.removeAll { $0.id == station.id }
             self.storeMusicCache()
         }

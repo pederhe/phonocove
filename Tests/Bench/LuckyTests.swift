@@ -80,7 +80,7 @@ extension Player {
             prefs.visited = [0, 1]
             prefs.playProgress = PlayProgress(trackID: songs[0].id, from: 0, resuming: nil)
             _ = prefs.playProgress?.observe(position: 3, duration: 14)
-            banner = ""
+            feedback.dismiss()
             snap("luckyEntry", nil)
             await until { thumbnails.isEmpty }
             // Hold back the scan-complete notification so the first picks must
@@ -224,7 +224,7 @@ extension Player {
             music.loaded = true
             navigate(recommendationsSection)
             await until { catalog.hasDailyPicks }
-            banner = ""
+            feedback.dismiss()
             snap("navigation-small", nil)
             precondition(side.hits.contains { $0.tip == L("sidebar.addPlaylist") && side.visibleRect.contains($0.r) })
             precondition(!root.hits.contains { $0.tip == L("curation.title") })
@@ -308,7 +308,7 @@ extension Player {
                 MusicStation(request: $0, plan: picks, labels: [])
             })
             window.setContentSize(NSSize(width: 1200, height: 790))
-            banner = ""
+            feedback.dismiss()
             page.hover = nil
             refreshRecommendations()
             await until { catalog.hasDailyPicks && catalog.picks?.choices.count == 3 && thumbnails.isEmpty }

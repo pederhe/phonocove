@@ -123,15 +123,17 @@ extension Player {
         menu.option(L("libraryTools.locallyEditedSongs")) {
             self.reviewLocalChanges()
         }
-        menu.option(L("libraryTools.undoLastMetadataEdit")) {
-            guard let changes = self.previousEdits else { self.message(L("libraryTools.noEditsToUndo")); return }
-            self.previousEdits = nil
-            self.prefs.shelf.edits = changes
-            self.recompute(index: true)
-            self.save()
-            self.message(L("libraryTools.lastMetadataEditUndone"))
-        }
+        menu.option(L("libraryTools.undoLastMetadataEdit")) { self.undoMetadataEdit() }
         return menu
+    }
+
+    func undoMetadataEdit() {
+        guard let changes = previousEdits else { message(L("libraryTools.noEditsToUndo")); return }
+        previousEdits = nil
+        prefs.shelf.edits = changes
+        recompute(index: true)
+        save()
+        message(L("libraryTools.lastMetadataEditUndone"), .success)
     }
 
     func duplicateOptions() -> NSMenu {

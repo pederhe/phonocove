@@ -110,8 +110,18 @@ extension Player {
             menu.sub(L("queue.addSelectionToPlaylist"), playlistMenu(items))
             menu.option(L("albums.analyzeAndCompareEditions")) { self.measurements(items) }
             menu.option(L("queue.batchEditInfo")) { self.editTags(items) }
-            menu.option(L("queue.favoriteSelection")) { self.prefs.liked.formUnion(items.map(\.id)); self.save(); self.recompute() }
-            menu.option(L("queue.removeSelectionFromFavorites")) { self.prefs.liked.subtract(items.map(\.id)); self.save(); self.recompute() }
+            menu.option(L("queue.favoriteSelection")) {
+                self.prefs.liked.formUnion(items.map(\.id))
+                self.save()
+                self.recompute()
+                self.message(L("notice.liked"), .success)
+            }
+            menu.option(L("queue.removeSelectionFromFavorites")) {
+                self.prefs.liked.subtract(items.map(\.id))
+                self.save()
+                self.recompute()
+                self.message(L("notice.unliked"), .success)
+            }
             menu.option(L("queue.exportSelectionAsPlaylist")) { self.exportM3U(items, L("queue.selectedSongs")) }
             if section == 7 {
                 menu.option(L("queue.removeSelectionExceptCurrentTrack")) {
@@ -213,7 +223,7 @@ extension Player {
         do {
             try M3U.write(items).write(to: url, atomically: true, encoding: .utf8)
             message(L("queue.playlistExportedTracks", items.count))
-        } catch { message(L("queue.couldntExportThePlaylist")) }
+        } catch { message(L("queue.couldntExportThePlaylist"), .failure) }
     }
     func importM3U() {
         let panel = NSOpenPanel()
@@ -226,14 +236,14 @@ extension Player {
         DispatchQueue.global(qos: .userInitiated).async {
             let limit = 16 * 1024 * 1024
             guard let file = try? FileHandle(forReadingFrom: url) else {
-                DispatchQueue.main.async { self.message(L("queue.couldntOpenThePlaylist")) }
+                DispatchQueue.main.async { self.message(L("queue.couldntOpenThePlaylist"), .failure) }
                 return
             }
             defer { try? file.close() }
             guard let data = try? file.read(upToCount: limit+1), data.count <= limit,
                 let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1)
             else {
-                DispatchQueue.main.async { self.message(L("queue.cantReadThisPlaylistUseUTF")) }
+                DispatchQueue.main.async { self.message(L("queue.cantReadThisPlaylistUseUTF"), .warning) }
                 return
             }
             let (ids, skipped) = M3U.parse(text, relativeTo: url.deletingLastPathComponent(), lookup: index)

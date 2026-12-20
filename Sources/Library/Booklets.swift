@@ -73,7 +73,9 @@ extension Player {
         redraw()
     }
     func toggleAlbumFavorite(_ key: String) {
-        if !prefs.shelf.favorites.insert(key).inserted { prefs.shelf.favorites.remove(key) }
+        let added = prefs.shelf.favorites.insert(key).inserted
+        if !added { prefs.shelf.favorites.remove(key) }
+        message(added ? L("notice.liked") : L("notice.unliked"), .success)
         collectionChanged()
     }
     func albumCollection(_ album: Album, _ menu: NSMenu) {

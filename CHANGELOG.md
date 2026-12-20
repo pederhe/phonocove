@@ -2,6 +2,9 @@
 
 ## Unreleased · 尚未发布
 
+- Larger messages above the playback bar let you play new picks or undo a metadata edit. Hover to keep a message visible. Errors stay in the upper right with a retry button for AI requests.
+- 播放栏上方的提示已加大，可直接播放新推荐或撤销资料编辑。鼠标悬停时暂停倒计时。错误提示在右上角保留，AI 选曲失败时可点「重试」。
+
 - PhonoCove now opens to **For You** and restores your queue and position without starting playback.
 - 每次启动留声湾时默认显示「为你推荐」，恢复队列和播放进度，等待你手动播放。
 

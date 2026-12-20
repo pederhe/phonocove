@@ -115,7 +115,7 @@ extension Player {
         do { try mcp.save(next) }
         catch {
             sharingChanged()
-            message(L("sharing.saveError"), seconds: 10)
+            message(L("sharing.saveError"), .failure)
             return false
         }
         syncSharing()
@@ -123,7 +123,8 @@ extension Player {
     }
 
     func copyMCPConfiguration() {
-        message(mcp.copyConfiguration() ? L("music.shared") : L("sharing.copyError"), seconds: 7)
+        if mcp.copyConfiguration() { message(L("music.shared"), .success) }
+        else { message(L("sharing.copyError"), .failure) }
     }
 
     func resetMCPPermissions() {

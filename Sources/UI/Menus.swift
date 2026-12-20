@@ -145,10 +145,10 @@ extension Player {
 
     func revealSong(_ t: Track) {
         if library.offline.contains(where: { $0 == t.path || t.path.hasPrefix($0 + "/") }) {
-            message(L("menu.musicSourceUnavailableReconnectAndRefresh"))
+            message(L("menu.musicSourceUnavailableReconnectAndRefresh"), .warning)
             return
         }
-        guard library.canAccess(t.path) else { message(L("output.reconnectTheOriginalNASShareFirst")); return }
+        guard library.canAccess(t.path) else { message(L("output.reconnectTheOriginalNASShareFirst"), .warning); return }
         let url = URL(fileURLWithPath: t.path, isDirectory: false)
         NSWorkspace.shared.activateFileViewerSelecting([url])
     }
@@ -196,7 +196,7 @@ extension Player {
                 self.prefs.lists[index].ids.append(contentsOf: newIDs)
                 self.save()
                 if self.section == playlistStart + index { self.recompute() }
-                self.message(L("menu.addedToPlaylist", newIDs.count, name))
+                self.message(L("menu.addedToPlaylist", newIDs.count, name), .success)
             }
         }
         return menu
@@ -212,7 +212,7 @@ extension Player {
             navigate(playlistStart + prefs.lists.count - 1)
         } else {
             layout()
-            message(L("menu.addedToNewPlaylist", ids.count, name))
+            message(L("menu.addedToNewPlaylist", ids.count, name), .success)
         }
     }
 

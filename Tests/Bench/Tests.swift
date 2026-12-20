@@ -744,7 +744,7 @@
                 let demoButton = self.page.hits.first { $0.tip.contains(L("browse.addLocalDemoTracksWithoutStarting")) }!
                 demoButton.click()
                 wait({ self.catalog.display.count == 3 && !self.library.scanning }) {
-                    self.banner = ""
+                    self.feedback.dismiss()
                     for t in self.library.tracks { _ = self.art(t) }
                     delay(0.35) {
                         precondition(self.catalog.display.allSatisfy {

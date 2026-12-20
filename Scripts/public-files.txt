@@ -87,6 +87,7 @@ text Sources/UI/LuckyView.swift
 text Sources/UI/Menus.swift
 text Sources/UI/MusicMenu.swift
 text Sources/UI/NetworkMenu.swift
+text Sources/UI/Notices.swift
 text Sources/UI/Outputs.swift
 text Sources/UI/RecommendationsView.swift
 text Sources/UI/SettingsWindow.swift
