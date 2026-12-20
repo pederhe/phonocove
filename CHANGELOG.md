@@ -2,6 +2,9 @@
 
 ## Unreleased · 尚未发布
 
+- Mixed playlists remember DoP confirmation for the current device. Switching back from PCM prompts again at 10% effective software gain (−20 dB) or below.
+- 混合播放列表会记住当前设备的直通确认。从 PCM 切回 DSD 直通时，软件增益（含响度调整）降至 10%（−20 dB）或以下才会再次提醒。
+
 - PhonoCove now opens to **For You** and restores your queue and position without starting playback.
 - 每次启动留声湾时默认显示「为你推荐」，恢复队列和播放进度，等待你手动播放。
 

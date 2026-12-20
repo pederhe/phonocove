@@ -149,6 +149,7 @@ final class Player: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearchF
     var curationOffer: CurationOffer?
     #if DEBUG
         var simulatePlayback = false
+        var simulatedDoPResponse: ((DoPVolumeCheck.Warning) -> Bool)?
     #endif
     var position = 0.0, actualRate = 0.0, starting = false, buffering = false, realHog = false
     var playing = false { didSet { analysis?.pause(playing) } }
@@ -163,7 +164,7 @@ final class Player: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearchF
     var compareSongs = [Track]()
     var savedComparison: (queue: [Track], cursor: Int, position: Double, order: [Int]?, visited: [Int]?)?
     var matchGains = [String: Float]()
-    var dopConfirmed = false, checkingDSD = false
+    var dopVolume = DoPVolumeCheck(), checkingDSD = false
     private var confirmingDoP = false
     var usesDoP: Bool { prefs.dop && now?.isDSD == true }
     var dopActive: Bool { usesDoP && realHog && playing && !starting && actualRate > 0 }
@@ -630,25 +631,25 @@ final class Player: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearchF
             message(L("player.theDeviceVolumeOrExclusiveMode"))
             return
         }
-        if direct && (!dopConfirmed || prefs.gain <= 0) {
+        if direct, let warning = dopVolume.warning(for: prefs.uid, volume: prefs.gain) {
             pause()
             now = t
             position = from
             preview = nil
             redraw()
-            guard prefs.gain > 0 else {
+            guard prefs.gain.isFinite, prefs.gain > 0 else {
                 message(L("player.phonocoveIsMutedTurnDownYour"))
                 return
             }
             let uid = prefs.uid
             confirmingDoP = true
-            let accepted = confirmDoPVolume()
+            let accepted = confirmDoPVolume(warning)
             confirmingDoP = false
             guard accepted, now?.id == t.id, prefs.uid == uid, usesDoP, prefs.gain > 0 else {
                 save()
                 return
             }
-            dopConfirmed = true
+            dopVolume.confirm(uid)
         }
         preview = nil
         now = t
@@ -689,7 +690,7 @@ final class Player: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearchF
                 s.closeListen(err == nil ? .finished : .failed)
                 s.stopped()
                 if let err {
-                    if direct { s.dopConfirmed = false }
+                    if s.prefs.dop { s.dopVolume = DoPVolumeCheck() }
                     if strict { s.strictDevice = nil }
                     s.lastAudioError = err
                     if s.lucky.original != nil && !s.luckyAvailable(t) {
@@ -706,8 +707,13 @@ final class Player: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearchF
     }
     func started(_ t: Track) {
         now = t
-        // A subsequent PCM → DoP change bypasses any PCM attenuation.
-        if !t.isDSD { dopConfirmed = false }
+        // Capture the scale when the track actually starts, including gapless
+        // joins. The engine releases its live state before advancing the queue.
+        if prefs.dop && !t.isDSD && !usesInteger {
+            dopVolume.pcmScale = engine.live?.gain ?? renderOptions(t, strict: false).scale(t)
+        } else {
+            dopVolume.pcmScale = nil
+        }
         prefs.history.removeAll { $0 == t.id }
         prefs.history.insert(t.id, at: 0)
         if prefs.history.count > 300 { prefs.history.removeLast() }
@@ -834,7 +840,7 @@ final class Player: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearchF
         guard value != prefs.gain else { return }
         prefs.gainBeforeMute = value == 0 ? prefs.gain : nil
         prefs.gain = value
-        if prefs.gain == 0 { dopConfirmed = false }
+        if prefs.gain == 0 { dopVolume = DoPVolumeCheck() }
         engine.volume = prefs.gain
         save()
         if full && !mini { root.needsDisplay = true } else { bar.needsDisplay = true }

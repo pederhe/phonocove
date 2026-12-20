@@ -100,7 +100,7 @@ extension Player {
             guard let self else { return }
             self.pause()
             self.strictDevice = nil
-            self.dopConfirmed = false
+            self.dopVolume = DoPVolumeCheck()
             self.save(true)
         }
         for name in [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification] {

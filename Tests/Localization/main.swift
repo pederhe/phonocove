@@ -28,4 +28,6 @@ for token in ["2", "4", "5", "7", "extra text", "more details"] {
 }
 precondition(!summary.contains("$@"))
 precondition(L("dop.volumeWarning", "123").contains(english ? "Remove your headphones" : "摘下耳机"))
+let low = L("dop.lowPCMWarning", "8%")
+precondition(low.contains("8%") && low.contains(english ? "Remove your headphones" : "摘下耳机"))
 print("Language and formatting checks passed for \(expected)")

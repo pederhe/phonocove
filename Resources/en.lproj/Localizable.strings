@@ -410,6 +410,7 @@
 
 /* dop */
 "dop.availableCarriers" = "Available carriers · ";
+"dop.lowPCMWarning" = "The previous PCM track played at %1$@ software gain, including loudness adjustments. DSD passthrough bypasses software volume and mute and may be much louder.\n\nRemove your headphones and turn your DAC or amplifier down to minimum before continuing.";
 "dop.carrierRequired" = "Stereo %1$@ requires a %2$@ carrier.\n";
 "dop.confirmSupport" = "“%1$@” offers this integer carrier. Confirm that the device supports DoP.";
 "dop.missingCarrier" = "“%1$@” doesn’t offer the required USB integer carrier.";

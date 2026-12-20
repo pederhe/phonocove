@@ -168,6 +168,70 @@
             print("Settings: gear, shortcut, six panes, output safety, preferences and reopening passed")
         }
 
+        private func checkMixedDoPPlayback(_ dsd: Track) {
+            let pcm = Track(path: "/example/album.flac", title: "PCM", artist: "Demo", album: "Album",
+                            format: "FLAC", rate: 44100, bits: 16, duration: 120)
+            var warnings = [DoPVolumeCheck.Warning]()
+            var accept = true
+            simulatePlayback = true
+            simulatedDoPResponse = { warnings.append($0); return accept }
+            defer {
+                pause()
+                simulatedDoPResponse = nil
+                simulatePlayback = false
+                dopVolume = DoPVolumeCheck()
+            }
+            prefs.shuffle = false
+            prefs.loop = 0
+            prefs.gain = 0.4
+            func advance() {
+                stopped()
+                next(auto: true)
+            }
+            play([dsd, pcm, dsd, pcm, dsd, dsd], 0)
+            precondition(playing && usesDoP && warnings == [.device])
+            for index in 1...5 {
+                advance()
+                precondition(playing && cursor == index && warnings == [.device])
+            }
+            jumpQueue(1)
+            gain(0.05)
+            gain(0.25)
+            next()
+            precondition(usesDoP && playing && warnings.count == 1)
+
+            // Lower the volume after PCM has started. Cancel must stop the
+            // transition, and only a subsequent explicit confirmation resumes.
+            prev()
+            gain(0.10)
+            accept = false
+            advance()
+            precondition(!playing && usesDoP && warnings == [.device, .lowPCM(0.10)])
+            accept = true
+            toggle()
+            precondition(playing && warnings.count == 3 && warnings.last == .lowPCM(0.10))
+            pause()
+            toggle()
+            precondition(playing && warnings.count == 3)
+
+            jumpQueue(1)
+            gain(0)
+            advance()
+            precondition(!playing && prefs.gain == 0 && warnings.count == 3)
+            gain(0.4)
+            toggle()
+            precondition(playing && warnings.count == 4 && warnings.last == .device)
+
+            var quiet = pcm
+            quiet.fields = ["replaygaintrackgain": "-18 dB"]
+            listening.replay = 1
+            play([quiet, dsd], 0)
+            advance()
+            guard case .lowPCM(let level) = warnings.last else { fatalError("Missing ReplayGain warning") }
+            precondition(playing && warnings.count == 5 && level > 0.05 && level < 0.051)
+            print("Mixed DoP/PCM: automatic and manual changes, volume, cancel, resume, mute and ReplayGain passed")
+        }
+
         private func checkVolume(_ snap: (String, NSView?) -> Void) {
             let initial = prefs.gain
             let speaker = bar.hits.first { $0.tip == L("volume.adjust", OutputPath.percent(initial)) }!
@@ -574,7 +638,7 @@
                     self.now = t
                     self.prefs.dop = true
                     let persisted = try! JSONDecoder().decode(Settings.self, from: JSONEncoder().encode(self.prefs))
-                    precondition(persisted.dop && !self.dopConfirmed)
+                    precondition(persisted.dop && self.dopVolume.warning(for: persisted.uid, volume: persisted.gain) == .device)
                     self.deviceName = ru7.name
                     self.realHog = true
                     self.playing = true
@@ -596,6 +660,7 @@
                     self.playing = false
                     precondition(path().verification == .idle && !path().direct)
                     self.now = nil
+                    self.checkMixedDoPPlayback(t)
                     self.prefs = original
                     print("Passed DoP UI and settings migration")
                     NSApp.terminate(nil)

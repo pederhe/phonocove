@@ -1,5 +1,27 @@
 import Foundation
 
+func checkVolumeTransitions() {
+    var check = DoPVolumeCheck()
+    precondition(check.warning(for: "USB", volume: 0.4) == .device)
+    check.confirm("USB")
+    precondition(check.warning(for: "USB", volume: 0.05) == nil) // consecutive DoP
+    precondition(check.warning(for: "Other USB", volume: 1) == .device)
+    precondition(check.warning(for: "USB", volume: 0) == .device)
+    check.pcmScale = 1
+    for level: Float in [0.101, 0.25, 0.4, 0.99, 1] {
+        precondition(check.warning(for: "USB", volume: level) == nil)
+    }
+    precondition(check.warning(for: "USB", volume: 0.10) == .lowPCM(0.10))
+    precondition(check.warning(for: "USB", volume: 0.01) == .lowPCM(0.01))
+    check.pcmScale = 0.25
+    precondition(check.warning(for: "USB", volume: 0.4) == .lowPCM(0.10))
+    precondition(check.warning(for: "USB", volume: 0.5) == nil)
+    check.pcmScale = .nan
+    precondition(check.warning(for: "USB", volume: 0.4) == .device)
+    print("DoP confirmation: same device, route change, mute, -20 dB boundary and per-track gain passed")
+}
+checkVolumeTransitions()
+
 let dir = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
 func le<T: FixedWidthInteger>(_ x: T) -> Data { withUnsafeBytes(of: x.littleEndian) { Data($0) } }
 func be<T: FixedWidthInteger>(_ x: T) -> Data { withUnsafeBytes(of: x.bigEndian) { Data($0) } }

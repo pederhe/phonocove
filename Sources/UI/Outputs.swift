@@ -20,14 +20,20 @@ extension Player {
         panel.show(relativeTo: area, of: anchor, preferredEdge: anchor.isFlipped ? .minY : .maxY)
     }
 
-    func confirmDoPVolume() -> Bool {
+    func confirmDoPVolume(_ warning: DoPVolumeCheck.Warning = .device) -> Bool {
+        #if DEBUG
+            if simulatePlayback { return simulatedDoPResponse?(warning) ?? false }
+        #endif
         let playback = prefs.dop
         let alert = NSAlert()
         alert.alertStyle = .warning
         let name = prefs.name.isEmpty ? L("output.selectedUSBDevice") : prefs.name
         alert.messageText = playback ? L("output.playDSDDirectlyThrough", name) : L("output.enableDSDPassthroughFor", name)
         let mode = playback ? "" : L("output.enablingPassthroughAlsoEnablesExclusiveOutput")
-        alert.informativeText = L("dop.volumeWarning", mode)
+        switch warning {
+        case .device: alert.informativeText = L("dop.volumeWarning", mode)
+        case .lowPCM(let gain): alert.informativeText = L("dop.lowPCMWarning", OutputPath.percent(gain))
+        }
         alert.addButton(withTitle: L("action.cancel")).keyEquivalent = "\r"
         alert.addButton(withTitle: playback ? L("output.volumeIsLowPlay") : L("output.volumeIsLowEnable"))
         return alert.runModal() == .alertSecondButtonReturn
@@ -281,7 +287,7 @@ final class OutputPanel: NSViewController, NSMenuDelegate {
         }
         player.strictDevice = nil
         change(&player.prefs)
-        if !player.prefs.dop { player.dopConfirmed = false }
+        if !player.prefs.dop { player.dopVolume = DoPVolumeCheck() }
         player.save()
         player.redraw()
         if !embedded { player.settingsWindow?.output?.syncSettings() }
@@ -340,7 +346,7 @@ final class OutputPanel: NSViewController, NSMenuDelegate {
                     player.message(L("output.phonocoveIsMutedDoPRemainsOff"))
                     return
                 }
-                player.dopConfirmed = true
+                player.dopVolume.confirm(uid)
                 self.apply(player) {
                     $0.exclusive = true
                     $0.dop = true

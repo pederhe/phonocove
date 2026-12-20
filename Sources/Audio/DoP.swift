@@ -164,6 +164,29 @@ private struct DSDLayout {
     }
 }
 
+// In memory only. DoP bypasses both the player volume and the gain applied
+// to the preceding PCM track. Neither tells us the volume at the amplifier.
+struct DoPVolumeCheck {
+    enum Warning: Equatable { case device, lowPCM(Float) }
+    private var confirmedUID: String?
+    var pcmScale: Float?
+
+    mutating func confirm(_ uid: String) {
+        confirmedUID = uid
+        pcmScale = nil
+    }
+
+    func warning(for uid: String, volume: Float) -> Warning? {
+        guard !uid.isEmpty, confirmedUID == uid, volume.isFinite, volume > 0 else { return .device }
+        guard let pcmScale else { return nil }
+        // Evaluate the current slider at the transition, including adjustments
+        // made after PCM playback started. 0.10 corresponds to -20 dB.
+        let effective = volume * pcmScale
+        guard effective.isFinite, effective > 0 else { return .device }
+        return effective <= 0.10 ? .lowPCM(effective) : nil
+    }
+}
+
 /// Source rate in Hz. Each stereo DoP frame carries 16 DSD bits per channel.
 enum DoPFormat: UInt32, CaseIterable {
     case dsd64 = 2_822_400, dsd128 = 5_644_800, dsd256 = 11_289_600

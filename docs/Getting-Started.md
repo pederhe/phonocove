@@ -118,6 +118,8 @@ Shared output may include system mixing. If the checks are incomplete, open **Pl
 
 DSD plays as PCM by default. For DoP, choose a USB device explicitly, confirm that the device supports DoP, then right-click a DSD song and choose **Check DSD Passthrough**. The check is silent. Pause playback and select **DSD Passthrough (DoP)** in Audio Output when you are ready to test the device.
 
+In mixed playlists, PhonoCove remembers your confirmation for the current device. Switching from PCM back to DoP prompts again only when the combined PCM volume and loudness gain is 10% (−20 dB) or lower. This value cannot tell you how loud your amplifier is. Muting blocks passthrough. Confirm again after relaunch, wake, a device change, unmuting or a playback error.
+
 | Stereo input | Required DoP carrier |
 | --- | --- |
 | DSD64 | 176.4 kHz |

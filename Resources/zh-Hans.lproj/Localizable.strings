@@ -410,6 +410,7 @@
 
 /* dop */
 "dop.availableCarriers" = "可用载波 · ";
+"dop.lowPCMWarning" = "上一首 PCM 的软件增益仅为 %1$@（含响度调整）。DSD 直通会绕过软件音量和静音，声音可能突然变大。\n\n请先摘下耳机，将小尾巴或耳放音量调到最低，再继续播放。";
 "dop.carrierRequired" = "双声道 %1$@ 需要 %2$@ 载波。\n";
 "dop.confirmSupport" = "“%1$@”提供该整数载波。请另行确认设备支持 DoP。";
 "dop.missingCarrier" = "“%1$@”未提供所需的 USB 整数载波。";
