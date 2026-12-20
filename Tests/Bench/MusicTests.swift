@@ -57,7 +57,7 @@ extension Player {
         }
         chooseMusicProvider(.codex)
         precondition(stationIdeas().count >= 3 && music.task == nil)
-        banner = ""
+        feedback.dismiss()
         snap("for-you", nil)
         let generate = page.hits.first { $0.tip == L("music.generate") }!
         generate.click()
@@ -66,6 +66,7 @@ extension Player {
         await until { started.wait(timeout: .now()) == .success }
         setDailyUpdates(false)
         precondition(window.attachedSheet == nil && music.task === pending)
+        precondition(!activity.isHidden && activity.kind == .progress && activity.frame.maxY < bar.frame.minY)
         precondition(catalog.picks?.created == previous && music.cache.daily?.created == previous)
         snap("ai-working", nil)
         let cancel = page.hits.first { $0.tip == L("music.cancel") }!
@@ -74,6 +75,9 @@ extension Player {
         resume.signal()
         await until { catalog.picks?.choices.first?.reason == "updated" }
         precondition(music.task == nil && !music.cache.autoDue && window.attachedSheet == nil)
+        precondition(activity.isHidden && !feedback.isHidden && feedback.kind == .success)
+        precondition(feedback.button.title == L("action.play") && feedback.frame.height >= 52)
+        snap("notice-ready", nil)
 
         // A cancelled CLI might still deliver a late reply. A stale cancel must not stop a newer job.
         let saved = music.cache.daily!.created
@@ -88,6 +92,29 @@ extension Player {
         requestMusic()
         await until { music.task == nil }
         precondition(music.cache.daily?.created == saved && catalog.picks?.created == saved && banner == L("music.failed"))
+        precondition(!issue.isHidden && issue.button.title == L("sharing.retry"))
+        message(L("notice.liked"), .success)
+        precondition(issue.kind == .musicFailure && !feedback.isHidden && !issue.frame.intersects(feedback.frame))
+        precondition(issue.frame.minY >= scroll.frame.minY + 40)
+        snap("notice-error", nil)
+        message(L("library.unavailableSources", 1), .warning)
+        precondition(feedback.kind == .inlineWarning && issue.kind == .musicFailure)
+        let oldStyle = prefs.style
+        prefs.style = 1
+        applyAppearance()
+        window.setContentSize(NSSize(width: 940, height: 620))
+        layout()
+        snap("notice-light", nil)
+        precondition(root.bounds.contains(issue.frame) && feedback.frame.maxY < bar.frame.minY)
+        window.setContentSize(NSSize(width: 1200, height: 790))
+        prefs.style = oldStyle
+        applyAppearance()
+        layout()
+        toggleMini()
+        precondition(feedback.isHidden && !issue.isHidden && issue.frame.maxY < 30)
+        snap("notice-mini", nil)
+        toggleMini()
+        precondition(!issue.isHidden && !feedback.isHidden)
 
         // Switching providers cancels the active request, even if its reply is already on the way.
         music.invoke = { _, _, _ in
@@ -95,11 +122,13 @@ extension Player {
             precondition(resume.wait(timeout: .now() + 10) == .success)
             return Data(#"{"picks":[{"id":2,"reason":"stale"}]}"#.utf8)
         }
-        requestMusic()
+        issue.button.performClick(nil)
+        precondition(issue.isHidden && !activity.isHidden)
         await until { started.wait(timeout: .now()) == .success }
         let oldClient = music.task!.client
         chooseMusicProvider(.claude)
         precondition(music.task == nil && oldClient.isCancelled)
+        precondition(activity.isHidden && issue.isHidden)
         resume.signal()
 
         // Station refresh and creation use the same non-modal path, even after leaving the page.
@@ -127,7 +156,19 @@ extension Player {
         navigate(1)
         await until { music.task == nil && catalog.albums.count == 3 }
         precondition(section == 1 && music.cache.stations?.first?.request == "Piano trio")
+        precondition(feedback.text == L("music.stationReady") && feedback.button.title == L("action.play"))
+        snap("notice-station", nil)
         precondition(music.cache.daily?.created == saved && !playing && now?.id == track && prefs.queue == queueBefore)
+        feedback.button.performClick(nil)
+        precondition(playing && activeStation?.request == "Piano trio" && feedback.isHidden)
+        message(L("notice.liked"), .success)
+        toggleFull()
+        precondition(full && root.bounds.contains(feedback.frame))
+        snap("notice-full", nil)
+        toggleFull()
+        restoreLucky(resume: false)
+        feedback.dismiss()
+        precondition(!playing && prefs.queue == queueBefore)
         // Automatic picks need both opt-in and a free daily slot. They never steal focus.
         music.cache.lastAttempt = nil
         requestMusic(.automatic)
@@ -180,6 +221,15 @@ extension Player {
         setDailyUpdates(false)
         precondition(music.dailyTimer == nil && music.cache.stations?.count == 3)
         precondition(window.attachedSheet == nil && music.task == nil && !playing && prefs.queue == queueBefore)
+        message(L("notice.unliked"), .success, seconds: 0.12)
+        feedback.mouseEntered(with: NSEvent())
+        try! await Task.sleep(nanoseconds: 200_000_000)
+        precondition(!feedback.isHidden)
+        feedback.mouseExited(with: NSEvent())
+        await until { feedback.isHidden }
+        message(L("network.couldntConnectPressKInFinder"), .warning, seconds: 0.1)
+        await until { issue.isHidden }
+        print("Notices: progress, retry, independent errors, compact layout, hover and expiry passed")
         print("Daily station ideas, local fallback, dice cycles, editing and cancellation passed")
         print("One-click AI picks, background response, cancellation, failure, station refresh and navigation passed")
     }

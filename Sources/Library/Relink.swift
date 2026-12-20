@@ -193,7 +193,7 @@ extension Player {
             nextRound = nil
             recompute(index: true)
             message(L("relink.complete", links.count))
-        } catch { message(L("relink.couldntFinishRelinkingCheckThatLibrary")) }
+        } catch { message(L("relink.couldntFinishRelinkingCheckThatLibrary"), .failure) }
     }
 
     func duplicateReport(_ kind: Int) {

@@ -380,7 +380,7 @@
 "collection.tags" = "Tags";
 "collection.thisClearsLocalTagEditsAnd" = "This clears local tag edits and notes for the selection.";
 "collection.track" = "Track";
-"collection.updatedTrackInfoLocallyUndo" = "Updated track info locally (%1$@) · Undo in Library Tools";
+"collection.updatedTrackInfoLocallyUndo" = "Updated track info locally (%1$@)";
 "collection.useFolderYearsForTheSelected" = "Use folder years for the selected tracks (%1$@)?";
 "collection.useTheSelectedFoldersYearsAs" = "Use the selected folders’ years as original release years. Edition years will stay unchanged. You can undo this in Library Tools.";
 "collection.useYears" = "Use Years";
@@ -1207,3 +1207,9 @@
 "tools.changes" = "Review local metadata edits. The original files stay unchanged.";
 "tools.start" = "Analyze Audio…";
 "tools.stop" = "Stop Analysis";
+
+"notice.warning" = "Attention needed";
+"notice.failure" = "Couldn’t complete the operation";
+"notice.musicFailure" = "AI picks unavailable";
+"notice.liked" = "Added to Favorites";
+"notice.unliked" = "Removed from Favorites";

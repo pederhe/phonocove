@@ -2,6 +2,9 @@
 
 ## Unreleased · 尚未发布
 
+- Larger messages above the playback bar let you play new picks or undo a metadata edit. Hover to keep a message visible. Errors stay in the upper right with a retry button for AI requests.
+- 播放栏上方的提示已加大，可直接播放新推荐或撤销资料编辑。鼠标悬停时暂停倒计时。错误提示在右上角保留，AI 选曲失败时可点「重试」。
+
 - Mixed playlists remember DoP confirmation for the current device. Switching back from PCM prompts again at 10% effective software gain (−20 dB) or below.
 - 混合播放列表会记住当前设备的直通确认。从 PCM 切回 DSD 直通时，软件增益（含响度调整）降至 10%（−20 dB）或以下才会再次提醒。
 

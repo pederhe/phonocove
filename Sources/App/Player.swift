@@ -137,6 +137,7 @@ final class Player: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearchF
     var stationRequest: String?
     var music = MusicSession() {
         didSet {
+            if music.task !== oldValue.task { updateActivity() }
             guard section == recommendationsSection else { return }
             if music.task !== oldValue.task || music.loading != oldValue.loading { page.needsDisplay = true }
         }
@@ -188,7 +189,11 @@ final class Player: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearchF
     var query = "", debounce: DispatchWorkItem?, version = 0, thumbnails = Set<String>(), missing = Set<String>()
     var timer: Timer?, ticks = 0, saveJob: DispatchWorkItem?, filterJob: DispatchWorkItem?
     var full = false, mini = false, sidebar = true, normalFrame = R.zero, albumScroll = P.zero
-    var banner = "", bannerSerial = 0, connecting = false, onlineShares = 0
+    lazy var feedback = PlayerNotice(self)
+    lazy var issue = PlayerNotice(self)
+    lazy var activity = PlayerNotice(self)
+    var connecting = false, onlineShares = 0
+    private var offlineSources = Set<String>()
     var gradient: [Color] = [], gradientKey = "", artRefresh = false
     var nextRound: [Int]?, followQueue = false
     var oldCount = -1, pendingRestore = true, revision = 0
@@ -230,7 +235,12 @@ final class Player: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearchF
             let store = s.recordStore, generation = s.registryRevision
             s.writer.async {
                 do { try store.write(snapshot, revision: generation) }
-                catch { DispatchQueue.main.async { s.message(L("player.couldntSaveTheLibraryCheckYour")) } }
+                catch {
+                    DispatchQueue.main.async {
+                        s.message(L("player.couldntSaveTheLibraryCheckYour"), .failure,
+                                  action: (L("sharing.retry"), { $0.save() }))
+                    }
+                }
             }
         }
         saveJob = task
@@ -249,23 +259,12 @@ final class Player: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearchF
         if notify { engine.queueChanged() }
         save()
     }
-    func message(_ text: String, seconds: Double = 4) {
-        settingsWindow?.showMessage(text)
-        banner = text
-        bannerSerial += 1
-        let n = bannerSerial
-        root.needsDisplay = true
-        bar.needsDisplay = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
-            guard let self, n == self.bannerSerial else { return }
-            self.settingsWindow?.showMessage("")
-            self.banner = ""
-            self.presentCurationOffer()
-            self.root.needsDisplay = true
-            self.bar.needsDisplay = true
-        }
-    }
     func rescan() {
+        updateActivity()
+        if !library.offline.isSubset(of: offlineSources) {
+            message(L("library.unavailableSources", library.offline.count), .warning)
+        }
+        offlineSources = library.offline
         settingsWindow?.sourcesChanged()
         if library.scanning { curationWindow?.updateScanStatus() }
         if library.scanning && library.tracks.count == oldCount {
@@ -581,7 +580,9 @@ final class Player: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearchF
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.04, execute: j)
     }
     func like(_ track: Track) {
-        if !prefs.liked.insert(track.id).inserted { prefs.liked.remove(track.id) }
+        let added = prefs.liked.insert(track.id).inserted
+        if !added { prefs.liked.remove(track.id) }
+        message(added ? L("notice.liked") : L("notice.unliked"), .success)
         if section == 5 || smartIndex != nil || inCustomShelf { recompute() }
         save()
         redraw()
@@ -617,7 +618,7 @@ final class Player: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearchF
             now = t
             position = from
             preview = nil
-            message(L("player.reconnectTheOriginalNASShareThen"), seconds: 8)
+            message(L("player.reconnectTheOriginalNASShareThen"), .warning)
             save()
             redraw()
             return
@@ -628,7 +629,7 @@ final class Player: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearchF
         if strict && (strictDevice != prefs.uid || !prefs.match || !prefs.exclusive || prefs.gain <= 0) {
             pause()
             strictDevice = nil
-            message(L("player.theDeviceVolumeOrExclusiveMode"))
+            message(L("player.theDeviceVolumeOrExclusiveMode"), .warning)
             return
         }
         if direct, let warning = dopVolume.warning(for: prefs.uid, volume: prefs.gain) {
@@ -658,7 +659,6 @@ final class Player: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearchF
         starting = true
         buffering = false
         actualRate = 0
-        banner = ""
         gradientKey = ""
         #if DEBUG
             if simulatePlayback {
@@ -697,7 +697,7 @@ final class Player: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearchF
                         s.rollLucky()
                         return
                     }
-                    s.message(err, seconds: 10)
+                    s.message(err, .warning, seconds: 10)
                     s.save()
                 } else {
                     s.next(auto: true)

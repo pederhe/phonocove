@@ -380,7 +380,7 @@
 "collection.tags" = "个人标签";
 "collection.thisClearsLocalTagEditsAnd" = "将清除此选择的本地标签修正和笔记。";
 "collection.track" = "曲号";
-"collection.updatedTrackInfoLocallyUndo" = "已更新 %1$@ 首的本地资料 · 可在曲库工具中撤销";
+"collection.updatedTrackInfoLocallyUndo" = "已更新 %1$@ 首的本地资料";
 "collection.useFolderYearsForTheSelected" = "采用 %1$@ 首的文件夹年份？";
 "collection.useTheSelectedFoldersYearsAs" = "用所选目录中的年份作为原发行年，保留版本年份。可在曲库工具中撤销。";
 "collection.useYears" = "采用年份";
@@ -1207,3 +1207,9 @@
 "tools.changes" = "查看在本机修改过的歌曲资料，原文件保持不变。";
 "tools.start" = "音频分析…";
 "tools.stop" = "停止分析";
+
+"notice.warning" = "请留意";
+"notice.failure" = "操作失败";
+"notice.musicFailure" = "AI 选曲失败";
+"notice.liked" = "已加入收藏";
+"notice.unliked" = "已取消收藏";

@@ -300,7 +300,7 @@ extension Player {
                 DispatchQueue.main.async {
                     guard let self else { return }
                     guard let image else {
-                        self.message(L("albums.couldntReadOrSaveThisArtwork"))
+                        self.message(L("albums.couldntReadOrSaveThisArtwork"), .failure)
                         return
                     }
                     self.albumRules.covers[sourceKey] = key

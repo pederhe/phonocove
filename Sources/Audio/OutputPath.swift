@@ -223,7 +223,7 @@ enum DoPPreflight {
 }
 extension Player {
     func inspectDoP(_ track: Track) {
-        guard library.canAccess(track.path) else { message(L("output.reconnectTheOriginalNASShareFirst")); return }
+        guard library.canAccess(track.path) else { message(L("output.reconnectTheOriginalNASShareFirst"), .warning); return }
         guard !checkingDSD else {
             message(L("output.checkingPassthrough"))
             return

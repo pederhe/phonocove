@@ -268,11 +268,12 @@ extension Player {
         let snapshot = music.cache, file = music.file
         writer.async {
             do { try snapshot.write(file) }
-            catch { DispatchQueue.main.async { self.message(L("music.writeError")) } }
+            catch { DispatchQueue.main.async { self.message(L("music.writeError"), .failure) } }
         }
     }
 
     func resetMusicCache() {
+        dismissMusicNotices()
         cancelMusicJob()
         prefs.musicCacheSaved = false
         prefs.updateDaily = false
@@ -289,7 +290,7 @@ extension Player {
             do {
                 if FileManager.default.fileExists(atPath: file.path) { try FileManager.default.removeItem(at: file) }
                 DispatchQueue.main.async { self.message(L("music.cleared")) }
-            } catch { DispatchQueue.main.async { self.message(L("music.writeError")) } }
+            } catch { DispatchQueue.main.async { self.message(L("music.writeError"), .failure) } }
         }
     }
 
@@ -328,9 +329,9 @@ extension Player {
             guard prefs.updateDaily == true, provider != .claude, music.cache.autoDue else { return }
         }
         guard !catalog.byID.entries.isEmpty else { message(L("lucky.empty")); return }
+        dismissMusicNotices()
         let job = MusicJob(provider, target)
         music.task = job
-        if section != recommendationsSection && target != .automatic { message(L("music.working")) }
 
         // Capture the selection at the click, even if the user navigates away while the journal loads.
         let index = catalog.byID, state = prefs, wall = recommendationAlbums
@@ -350,7 +351,7 @@ extension Player {
                         self.message(L("music.noCandidates"))
                         return
                     }
-                    self.runMusic(item, job: job)
+                    self.runMusic(item, job: job, anchor: anchor)
                 }
             }
         }
@@ -358,7 +359,7 @@ extension Player {
         else { prepare([]) }
     }
 
-    private func runMusic(_ item: MusicRequest, job: MusicJob) {
+    private func runMusic(_ item: MusicRequest, job: MusicJob, anchor: String?) {
         guard item.revision == catalog.byID.revision, chosenProvider == job.provider else {
             cancelMusicJob()
             message(L("music.stale"))
@@ -389,7 +390,11 @@ extension Player {
                         guard self.music.cache.saveStation(radio) else { self.message(L("music.stationLimit")); return }
                         self.storeMusicCache(refreshPicks: false)
                         if self.section == recommendationsSection { self.layout() }
-                        self.message(L("music.stationReady"))
+                        let id = radio.id
+                        self.message(L("music.stationReady"), .success, seconds: 5, action: (L("action.play"), { p in
+                            guard let station = p.music.cache.stations?.first(where: { $0.id == id }) else { return }
+                            p.playMusicPlan(station.plan, stationID: id)
+                        }))
                         return
                     }
                     var taste = self.music.cache.taste ?? MusicTaste()
@@ -398,11 +403,20 @@ extension Player {
                     if plan.stationIdeas == nil { plan.stationIdeas = self.music.cache.daily?.stationIdeas }
                     self.music.cache.daily = plan
                     self.storeMusicCache()
-                    if job.target != .automatic { self.message(L("music.ready", plan.choices.count)) }
+                    if job.target != .automatic {
+                        self.message(L("music.ready", plan.choices.count), .success, seconds: 5,
+                            action: (L("action.play"), { p in
+                                if let picks = p.music.cache.daily { p.playMusicPlan(picks) }
+                            }))
+                    }
                 case .failure(let error):
-                    if let reason = error as? MusicCLI.Failure, reason == .missing {
-                        self.message(L("music.missing", job.provider.title))
-                    } else { self.message(L("music.failed")) }
+                    let missing = (error as? MusicCLI.Failure) == .missing
+                    let problem = missing ? L("music.missing", job.provider.title) : L("music.failed")
+                    let retry: MusicJob.Target = job.target == .automatic ? .picks : job.target
+                    self.message(problem, .musicFailure, action: (L("sharing.retry"), { p in
+                        guard p.chosenProvider == job.provider, p.music.task == nil else { return }
+                        p.requestMusic(retry, anchor: anchor)
+                    }))
                 }
             }
         }

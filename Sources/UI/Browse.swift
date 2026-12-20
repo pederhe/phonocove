@@ -10,7 +10,6 @@ extension Player {
         }
         if full, let t = now {
             listening(c, t)
-            if !banner.isEmpty { notice(c, 52) }
             return
         }
         box(c.bounds, 0, paper)
@@ -89,17 +88,14 @@ extension Player {
         }
         if section == recommendationsSection || section == 5 || section == 6 {
             personalHeader(c)
-            if !banner.isEmpty { notice(c, 83) }
             return
         }
         if section == luckySection {
             luckyHeader(c)
-            if !banner.isEmpty { notice(c, 83) }
             return
         }
         if inShelf && !welcome && detail == nil {
             shelfHeader(c, w)
-            if !banner.isEmpty { notice(c, 83) }
             if treeW > 0 { box(R(x: left + treeW - 14, y: 112, width: 1, height: h - 201), 0, edge) }
             return
         }
@@ -178,7 +174,6 @@ extension Player {
                 self.smartEditor(index)
             }
         }
-        if !banner.isEmpty { notice(c, 83) }
         if treeW > 0 { box(R(x: left + treeW - 14, y: 112, width: 1, height: h - 201), 0, edge) }
     }
     private func drawCurationOffer(_ c: Surface) {
@@ -194,18 +189,6 @@ extension Player {
         c.tap(link, action) { self.showCuration() }
         c.button("xmark", R(x: rect.maxX - 28, y: rect.minY + 1, width: 24, height: 24), 10, pale,
                  L("action.close")) { self.dismissCurationOffer() }
-    }
-    func notice(_ c: Surface, _ y: CGFloat) {
-        let start: CGFloat = full ? 0 : left
-        let w = min(c.bounds.width - start - 35, width(banner, 12) + 38)
-        let r = R(x: start + (c.bounds.width - start - w) / 2, y: y, width: w, height: 25)
-        box(r, 13, full ? rgb(0, 0.42) : soft)
-        label(banner, r.insetBy(dx: 10, dy: 0), 12, full ? .white : ink, .regular, .center)
-        c.tap(r, banner) {
-            self.banner = ""
-            self.presentCurationOffer()
-            self.redraw()
-        }
     }
     // Compact the scrollable rows before pushing playlists below the fold.
     var sideStep: CGFloat { min(32, max(26, floor((rail.bounds.height - 88) / 10))) }
