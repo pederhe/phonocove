@@ -34,6 +34,7 @@ Allowing external references in **Curation rules** enables local comparisons wit
 
 | Permission | Tools | Purpose |
 | --- | --- | --- |
+| Local agent | [Discovery tools and examples](../skills/phonocove/references/tools.md) | Includes music search, local paths and listening stats. Save categories, playlists and features without opening Curation Center. |
 | Library | `search_library`, `get_audio_features`, `get_music_profile` | Search tracks and read existing measurements and inferred preferences |
 | Metadata | `get_library_summary`, `get_metadata_rules` | Get counts, allowed fields, locks and preferences |
 | Metadata | `list_albums`, `find_metadata_issues` | List one row per edition with optional `query`, `changedOnly` and `offset` |

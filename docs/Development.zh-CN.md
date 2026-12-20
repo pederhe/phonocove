@@ -83,7 +83,7 @@ python3 Tests/Privacy/test.py
 | --- | --- |
 | Albums · Network | 合成专辑封面、旧索引、模拟挂载、身份冲突、迁移、重连与退避 |
 | PlayCounts · Search | 进度、暂停、定位、恢复、无缝切歌、艺人别名和多字段搜索 |
-| Recommendations | 模拟慢速 CLI、取消、超时、输出限制、缓存、偏好、电台和只读 MCP 消息 |
+| Recommendations | 模拟慢速 CLI、取消、超时、输出限制、缓存、偏好、电台、MCP 权限组合及技能示例参数 |
 | DoP · DoPHAL · DoPPlayback | 文件解析、标记、整数载波、连续播放和失败恢复，使用模拟设备 |
 | Precision | 合成整数 WAV、FLAC 和 ALAC 的逐样本检查与定位 |
 | Install | 在临时目录验证应用升级、重复安装、版本冲突、符号链接和安装失败保护，不写入「应用程序」 |

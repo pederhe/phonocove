@@ -221,7 +221,7 @@ final class CurationSession {
                         self?.failed(true)
                         return
                     }
-                    owner.prefs.shelf.edits = result
+                    owner.updateLocalEdits(result)
                     if let albums = undo ? receipt.oldAlbums : receipt.newAlbums { owner.albumRules = albums }
                     if let artists = undo ? receipt.oldArtists : receipt.newArtists { owner.prefs.artistRules = artists }
                     owner.prefs.curationReceipt = key

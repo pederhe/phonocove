@@ -6,10 +6,16 @@ struct MCPPermissions: Codable, Equatable {
     var music = false
     var metadata = false
     var proposals = false
+    private(set) var localAgent: Bool? = nil
+    var agent: Bool {
+        get { localAgent == true }
+        set { localAgent = newValue ? true : nil }
+    }
     var curation: Bool { metadata || proposals }
 
     func allows(_ tool: String) -> Bool {
-        if MusicRPC.musicNames.contains(tool) { return music }
+        if MusicRPC.musicNames.contains(tool) { return music || agent }
+        if DiscoveryProtocol.names.contains(tool) { return agent }
         if MetadataProtocol.reads.contains(tool) { return metadata }
         if tool == "get_change_set" { return metadata && proposals }
         return proposals && (tool == "validate_changes" || MetadataProtocol.submission.contains(tool))

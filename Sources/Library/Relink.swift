@@ -74,6 +74,11 @@ extension Settings {
             albums[entry.album, default: []].insert(link.target.albumID)
             var replacement = Anchor(link.target)
             replacement.uuid = entry.uuid
+            replacement.changed = Date().timeIntervalSince1970
+            if let stamp = entry.stamp, stamp == link.target.stamp, entry.seconds == link.target.duration,
+               (entry.segmentStart ?? 0) == link.target.start {
+                replacement.features = entry.features
+            }
             replacement.registered = entry.registered
             shelf.known[old] = nil
             shelf.known[new] = replacement

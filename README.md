@@ -28,7 +28,11 @@ Open **For You** in the sidebar to play local picks. Select a signed-in official
 
 > Find albums with audio format tags in their titles. Keep edition details and show me the changes side by side.
 
-Enable MCP in **Settings → Data & Privacy**. Choose any combination of library search, metadata and rule access, and suggestion submission. Apps running under your Mac account share these permissions. Open **Curation Center** from **Settings → Library & NAS** to review suggestions. MCP tools cannot apply edits or write to your NAS. [Curation Center and MCP tools](docs/Curation.md)
+Enable MCP in **Settings → Data & Privacy**. Choose any combination of library search, metadata and rule access, and suggestion submission. Apps running under your Mac account share these permissions. Open **Curation Center** from **Settings → Library & NAS** to review suggestions. Metadata changes require review. The player leaves music files intact. [Curation Center and MCP tools](docs/Curation.md)
+
+> Review my last exploration playlist. Which albums did I come back to? Take me into a different genre next.
+
+Copy the [phonocove skill folder](skills/phonocove) to your client's skills directory and connect MCP. The optional **Local agent** setting allows access to audio file paths and play statistics, plus direct saves of features, dynamic categories and playlists.
 
 [Published macOS releases](https://github.com/pederhe/phonocove/releases/latest) · [What's new](CHANGELOG.md) · [Performance measurements](docs/Listening-Roadmap.zh-CN.md)
 

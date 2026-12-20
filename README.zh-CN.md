@@ -28,7 +28,11 @@
 
 > 找出专辑名中夹有音质标记的唱片，保留版本信息，把修改前后的差异列给我看。
 
-在「设置 → 数据与隐私」启用 MCP，勾选读取曲库、读取曲目资料和整理规则、提交整理建议中的任意组合。当前 Mac 账户下的应用共用一套权限。在「设置 → 曲库与 NAS」打开整理中心审核建议，MCP 无法直接应用修改或写入 NAS。[整理中心与 MCP 工具](docs/Curation.zh-CN.md)
+在「设置 → 数据与隐私」启用 MCP，按需勾选读取曲库、读取曲目资料和整理规则、提交整理建议。当前 Mac 账户下的应用共用一套权限。在「设置 → 曲库与 NAS」打开整理中心审核建议，整理提案须经审核，保留原始音乐文件。[整理中心与 MCP 工具](docs/Curation.zh-CN.md)
+
+> 复盘上期探索歌单，找出反复听的专辑，再挑一些不同流派的作品。
+
+将 [phonocove 技能目录](skills/phonocove) 复制到客户端的技能目录，配置 MCP，按需勾选「本地 Agent」。它允许客户端读取音频路径和播放统计，直接保存音乐特征、动态分类和歌单。[开发目标与验收](docs/Discovery-Goals.zh-CN.md)
 
 [已发布的 macOS 版本](https://github.com/pederhe/phonocove/releases/latest) · [更新记录](CHANGELOG.md) · [性能实测](docs/Listening-Roadmap.zh-CN.md)
 

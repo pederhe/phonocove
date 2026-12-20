@@ -26,17 +26,14 @@ struct MusicQuery {
                 let label = MusicCandidate.label(t.title), artist = MusicCandidate.label(t.artist)
                 let album = MusicCandidate.label(t.album), genre = MusicCandidate.label(t.field("genre"))
                 if !lower.isEmpty && ![label, album, artist, genre].contains(where: { $0.lowercased().contains(lower) }) { continue }
-                rows.append(["id": "\(index.revision).\(cursor)", "album": album, "title": label, "artist": artist,
+                rows.append(["id": index.temporaryID(cursor), "album": album, "title": label, "artist": artist,
                              "year": t.year, "genre": genre, "measured": measured[t.id] != nil])
             }
             result["tracks"] = rows
             if cursor < index.entries.count { result["nextOffset"] = cursor }
         case "get_audio_features":
             guard args.count == 1, let id = args["id"] as? String else { return nil }
-            let parts = id.split(separator: ".", omittingEmptySubsequences: false)
-            guard parts.count == 2, Int(parts[0]) == index.revision, let row = Int(parts[1]),
-                  index.entries.indices.contains(row) else { return nil }
-            let t = index.entries[row]
+            guard let t = index.resolve(id) else { return nil }
             result = ["sampleRate": t.rate, "bits": t.bits, "durationSeconds": t.duration]
             if let m = measured[t.id], m.stamp == t.stamp {
                 result["lufs"] = m.lufs
@@ -101,6 +98,7 @@ extension Player {
                                                   taste: self.music.cache.taste)
                         return { snapshot.respond(request) }
                     }
+                    if DiscoveryProtocol.names.contains(request.name) { return self.discoveryWork(request) }
                     return self.curator?.response(for: request)
                 }
                 return work?()

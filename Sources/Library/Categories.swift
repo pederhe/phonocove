@@ -77,11 +77,11 @@ struct SavedCategory: Codable, Equatable {
             [region, composer].allSatisfy { $0.utf8.count <= 1024 && !$0.contains("\0") }
     }
 
-    func select(_ lookup: TrackLookup, state: Settings, missing: Set<String>) -> [Track] {
+    func select(_ lookup: TrackLookup, state: Settings, missing: Set<String>, families: [Album]? = nil) -> [Track] {
         guard valid else { return [] }
         // Folder roots are a union, always constraining the rule, even for "any".
         // A path in a saved view is only a predicate, never a new source to scan.
-        return rule.select(lookup, liked: state.liked, state: state, scope: { t in
+        return rule.select(lookup, liked: state.liked, state: state, families: families, scope: { t in
             folders.isEmpty || folders.contains { CategoryScope.includes(t.path, under: $0) }
         }, extra: { t in
             var conditions = [Bool]()
@@ -302,15 +302,20 @@ extension Catalog {
                 list = list.filter { CategoryScope.includes($0.path, under: base) }
             }
         } else if kind == .custom {
-            func selection(_ item: SavedCategory) -> [Track] {
-                item.select(byID, state: state, missing: request.missingCovers)
+            let saved = options.saved.filter {
+                if let scope { return $0.id.uuidString == scope.value }
+                return query.isEmpty || $0.name.localizedCaseInsensitiveContains(query)
             }
-            guard let scope else {
-                categories = options.saved.filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) }
+            let families = saved.contains { $0.rule.albumActivity != nil } ? Album.organize(list, rules: rules) : nil
+            func selection(_ item: SavedCategory) -> [Track] {
+                item.select(byID, state: state, missing: request.missingCovers, families: families)
+            }
+            guard scope != nil else {
+                categories = saved
                     .map { CategoryCard(.custom($0), selection($0), rules: rules) }
                 return
             }
-            guard let item = options.saved.first(where: { $0.id.uuidString == scope.value }) else { return }
+            guard let item = saved.first else { return }
             list = selection(item)
         } else {
             if categoryIndex?.kind != kind || categoryIndex?.roots != roots || categoryIndex?.rules != rules {

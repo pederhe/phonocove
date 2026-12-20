@@ -73,11 +73,43 @@
             precondition(page(query: "NIGHT").categories.map(\.tracks) == [2])
             precondition(page(.custom(item), view: .songs, quality: .cd).display.isEmpty)
             precondition(!SavedCategory(name: "Bad", folders: ["relative"]).valid)
+            var disc2 = track("/A/Pop/One/02.flac", "Evening", 1997)
+            disc2.disc = 2
+            let alt1 = track("/B/One/01.flac", "Evening", 1997)
+            let alt2 = track("/B/One/02.flac", "Evening", 1997)
+            let family = TrackLookup([first, disc2, alt1, alt2])
+            var dynamic = SavedCategory(name: "Unopened", folders: ["/A"])
+            dynamic.rule.albumActivity = .unopened
+            func matches() -> [Track] { dynamic.select(family, state: state, missing: []) }
+            precondition(matches().count == 2 && dynamic.select(TrackLookup(), state: state, missing: []).isEmpty)
+            state.playCounts = [alt1.id: 1]
+            precondition(matches().isEmpty)
+            dynamic.rule.albumActivity = .partial
+            precondition(matches().count == 2)
+            state.playCounts?[disc2.id] = 1
+            precondition(matches().count == 2)
+            state.playCounts?[first.id] = 1
+            dynamic.rule.albumActivity = .covered
+            precondition(matches().count == 2)
+            dynamic.rule.albumActivity = .forgotten
+            precondition(matches().isEmpty)
+            for id in [first.id, disc2.id, alt1.id] { state.shelf.events[id] = [1] }
+            precondition(matches().count == 2)
+            state.shelf.events[alt1.id] = [Date().timeIntervalSince1970]
+            precondition(matches().isEmpty)
+            dynamic.rule.albumActivity = .covered
+            dynamic.rule.groups = [.init(mode: .any, terms: [.init(field: .genre, value: "jazz"), .init(field: .tags, value: "Night")]),
+                                   .init(mode: .none, terms: [.init(field: .title, value: "live")])]
+            precondition(matches().map(\.id) == [first.id])
+            for group in dynamic.rule.groups! { precondition(GroupEditor(group).result() == group) }
+            dynamic.rule.filters = SmartFilters(exclude: "Evening")
+            precondition(matches().isEmpty && CategoryEditor(dynamic) { [] }.result() == dynamic)
             print("Category rules, metadata, missing fields, overlapping roots and folder boundaries passed")
         }
 
         func checkCategories(_ snap: @escaping (String, NSView?) -> Void) {
             checkCategoryRules()
+            try! checkDiscovery()
             let source = homeDir.appendingPathComponent("Collection")
             let demo = Bundle.main.resourceURL!.appendingPathComponent("Demo")
             let groups = ["Acoustic", "Blues", "Chamber", "Electronic", "Folk", "Jazz", "Live", "Piano",
@@ -166,6 +198,11 @@
                 setShelfView(.folders)
                 await until { shelfReady && catalog.categories.count == 3 }
                 snap("categoryFolders", nil)
+                let topWithoutCategories = playlistsTop
+                let original = prefs.browsing.saved
+                prefs.browsing.saved = (0..<12).map { SavedCategory(name: "Shelf \($0)") }
+                precondition(playlistsTop == topWithoutCategories)
+                prefs.browsing.saved = original
                 pinCategory(path)
                 await until { shelfReady && selected.count == 3 }
                 pinCategory(path)
@@ -200,6 +237,9 @@
                 setGrouping(.custom)
                 await until { shelfReady && catalog.categories.first?.tracks == 6 }
                 snap("categoryCustom", nil)
+                precondition(side.hits.contains { $0.tip == views[categorySection] })
+                precondition(!side.hits.contains { $0.tip == saved.name })
+                precondition(playlistsTop == topWithoutCategories)
                 saved.gaps = .artwork
                 saveCategory(saved)
                 await until { shelfReady && selected.isEmpty }

@@ -33,6 +33,7 @@ text Scripts/public-files.txt
 text Scripts/public_source.py
 text Scripts/release.py
 exec Scripts/test.sh
+text Sources/App/DiscoveryProtocol.swift
 text Sources/App/Localization.swift
 text Sources/App/MCPAccess.swift
 text Sources/App/MetadataProtocol.swift
@@ -59,6 +60,8 @@ text Sources/Library/Curation.swift
 text Sources/Library/CurationAudit.swift
 text Sources/Library/CurationChanges.swift
 text Sources/Library/CurationQueries.swift
+text Sources/Library/DiscoveryQueries.swift
+text Sources/Library/DiscoveryRules.swift
 text Sources/Library/Library.swift
 text Sources/Library/MusicQueries.swift
 text Sources/Library/NAS.swift
@@ -101,6 +104,7 @@ text Tests/Bench/ArtistTests.swift
 text Tests/Bench/CategoryTests.swift
 text Tests/Bench/CollectionTests.swift
 text Tests/Bench/CurationTests.swift
+text Tests/Bench/DiscoveryTests.swift
 text Tests/Bench/LuckyTests.swift
 text Tests/Bench/MusicTests.swift
 text Tests/Bench/PerformanceTest.swift
@@ -146,10 +150,14 @@ text docs/Curation.md
 text docs/Curation.zh-CN.md
 text docs/Development.md
 text docs/Development.zh-CN.md
+text docs/Discovery-Goals.zh-CN.md
 text docs/Getting-Started.md
 text docs/Getting-Started.zh-CN.md
 text docs/Listening-Roadmap.zh-CN.md
 text docs/Localization.md
+text skills/phonocove/SKILL.md
+text skills/phonocove/agents/openai.yaml
+text skills/phonocove/references/tools.md
 fffcd30ee88784972e41704876bda55d28845b26cd63b046ec32a39448ef6e37 docs/images/albums-en.png
 961adab6a6dcb150519973d668f4c0699bf2f26ba37b56a714c52cdc57e52ee3 docs/images/albums.png
 4240d92709d4c43fdfc581b76b777eec80f99cb8f70036a57dcfcc69337e6693 docs/images/now-playing-en.png

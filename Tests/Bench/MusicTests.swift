@@ -336,6 +336,27 @@ extension Player {
               let tracks = data["tracks"] as? [MusicRPC.Object], tracks.count == 3,
               let id = tracks.first?["id"] as? String else { fatalError("Music query failed") }
         precondition(!String(decoding: reply, as: UTF8.self).contains(homeDir.path))
+        let locationRequest = try! JSONSerialization.data(withJSONObject: ["name": "get_track_files", "arguments": ["ids": [id]]])
+        let accessDenied = await Task.detached { MusicBridge.query(session, locationRequest) }.value
+        precondition(accessDenied == Data(#"{"error":"scope_denied"}"#.utf8))
+        var agent = MCPAccess.Selection(enabled: true)
+        agent.permissions.agent = true
+        precondition(saveSharing(agent))
+        let local = await Task.detached { MusicBridge.query(session, locationRequest) }.value!
+        let locations = try! JSONSerialization.jsonObject(with: local) as! MusicRPC.Object
+        let files = locations["items"] as! [MusicRPC.Object]
+        precondition(files.count == 1 && files[0]["path"] as? String == catalog.byID.entries[0].path)
+        let original = prefs.lists
+        let create = try! JSONSerialization.data(withJSONObject: ["name": "save_playlist", "arguments": ["name": "Agent", "ids": [id]]])
+        let saved = await Task.detached { MusicBridge.query(session, create) }.value!
+        precondition((try! JSONSerialization.jsonObject(with: saved) as! MusicRPC.Object)["storedIDs"] as? Int == 1)
+        precondition(prefs.lists.last?.ids == [catalog.byID.entries[0].id])
+        prefs.lists = original
+        save()
+        precondition(saveSharing(enabled))
+        let revoked = await Task.detached { MusicBridge.query(session, create) }.value
+        precondition(revoked == accessDenied && prefs.lists.count == original.count)
+        print("Live MCP discovery: paths, playlist save and revocation passed")
         let query = MusicQuery(index: catalog.byID, measured: [:], taste: nil)
         let features = try! JSONSerialization.data(withJSONObject: ["name": "get_audio_features", "arguments": ["id": id]])
         precondition(query.respond(MusicRPC.Request(features)!) != nil)

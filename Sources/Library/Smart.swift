@@ -63,16 +63,23 @@ struct SmartRule: Codable, Equatable {
     var days = 0
     var decade = 0
     var filters: SmartFilters?
+    var albumActivity: AlbumActivity?
+    var groups: [MatchGroup]?
+    var features: FeatureFilter?
     static let intervals = [0, 7, 30, 90, 365]
     static let decades = [0] + Array(stride(from: 2020, through: 1900, by: -10))
     var valid: Bool {
-        (filters?.valid ?? true) && Self.intervals.contains(days) && Self.decades.contains(decade)
+        (features?.valid ?? true) && (groups?.count ?? 0) <= 8 && (groups?.allSatisfy(\.valid) ?? true) &&
+            (filters?.valid ?? true) && Self.intervals.contains(days) && Self.decades.contains(decade)
             && text.count <= 200 && !text.utf8.contains(0) && text.utf8.count <= 1024
     }
     func select(_ index: TrackLookup, liked ids: Set<String>, now: Double = Date().timeIntervalSince1970,
-                state: Settings = Settings(), scope: ((Track) -> Bool)? = nil,
+                state: Settings = Settings(), families: [Album]? = nil,
+                scope: ((Track) -> Bool)? = nil,
                 extra: ((Track) -> [Bool])? = nil) -> [Track] {
         guard valid else { return [] }
+        let membership = albumActivity?.members(families ?? Album.organize(index.entries, rules: state.organization ?? AlbumRules()),
+                                                state: state, now: now)
         let f = filters ?? SmartFilters()
         let shelf = state.shelf
         let start = now - Double(days) * 86400
@@ -82,7 +89,9 @@ struct SmartRule: Codable, Equatable {
         func last(_ t: Track) -> Double { shelf.events[t.id]?.last ?? 0 }
         var recent = [String: Int]()
         var items = index.entries.filter { t in
-            guard !excluded.contains(t.id), scope?(t) != false else { return false }
+            guard !excluded.contains(t.id), scope?(t) != false, membership?.contains(t.id) != false,
+                  features?.matches(shelf.analysis(t)) != false,
+                  groups?.allSatisfy({ $0.matches(t) }) != false else { return false }
             var checks = extra?(t) ?? []
             if liked { checks.append(ids.contains(t.id)) }
             if days > 0 { checks.append(t.added >= start) }
@@ -261,7 +270,8 @@ extension Player {
                 until: int(until), plays: int(plays), lastDays: int(lastDays), limit: int(limit), sort: sort.indexOfSelectedItem)
             let chosen = SmartRule(quality: qualities[source.indexOfSelectedItem], text: keyword,
                                    liked: heart.state == .on, days: SmartRule.intervals[added.indexOfSelectedItem],
-                                   decade: SmartRule.decades[year.indexOfSelectedItem], filters: advanced)
+                                   decade: SmartRule.decades[year.indexOfSelectedItem], filters: advanced,
+                                   albumActivity: rule.albumActivity, groups: rule.groups, features: rule.features)
             if value.isEmpty || value.count > 80 {
                 alert.informativeText = L("smart.nameLength")
             } else if !chosen.valid {

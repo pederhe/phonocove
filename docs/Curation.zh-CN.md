@@ -34,6 +34,7 @@
 
 | 权限 | 工具 | 用法 |
 | --- | --- | --- |
+| 本地 Agent | [探索工具与调用示例](../skills/phonocove/references/tools.md) | 包含读取曲库，另可读取本机路径、收听统计并直接保存分类、歌单和分析结果。无需打开整理中心 |
 | 读取曲库 | `search_library`、`get_audio_features`、`get_music_profile` | 搜索曲目，读取已有测量和推断的音乐偏好 |
 | 读取资料 | `get_library_summary`、`get_metadata_rules` | 获取问题计数、允许的字段、锁定规则和整理偏好 |
 | 读取资料 | `list_albums`、`find_metadata_issues` | 每个发行版本一行。支持 `query`、`changedOnly`、`offset` |

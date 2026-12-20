@@ -130,7 +130,7 @@ extension Player {
     func undoMetadataEdit() {
         guard let changes = previousEdits else { message(L("libraryTools.noEditsToUndo")); return }
         previousEdits = nil
-        prefs.shelf.edits = changes
+        updateLocalEdits(changes)
         recompute(index: true)
         save()
         message(L("libraryTools.lastMetadataEditUndone"), .success)

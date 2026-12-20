@@ -81,9 +81,10 @@ Enable automatic updates for Codex or agy in **Recommendation Settings** to refr
 
 ## Set up local MCP access
 
-Open **Settings → Data & Privacy** or **For You → MCP sharing**. Turn on **Enable MCP** and select permissions. Apps running under your Mac account share these permissions. Leaving all three unchecked blocks access.
+Open **Settings → Data & Privacy** or **For You → MCP sharing**. Turn on **Enable MCP** and select permissions. Apps running under your Mac account share these permissions. Leaving all permissions unchecked blocks access.
 
 - **Read music library** allows searches, existing audio measurements and inferred artist and genre preferences. Each search inspects up to 1,024 tracks and returns up to 20 matches. Follow `nextOffset` even if a page is empty.
+- **Local agent** includes library search, audio paths, play statistics, ratings, categories and playlists. It can save features, categories and playlists directly. Only enable this with trusted local clients. Copy the entire [phonocove skill](../skills/phonocove/SKILL.md) folder to the client's skills directory. See [tool recipes](../skills/phonocove/references/tools.md).
 - **Read track metadata and curation rules** allows queries about editions, tags, metadata issues and curation instructions.
 - **Submit curation suggestions** allows validation and submission for your review. Select metadata access as well to let clients find target IDs and read pending suggestions.
 
@@ -96,9 +97,12 @@ Choose **Categories** in the sidebar. The pop-up menu switches between folders, 
 - **Browse folders**. Each source contributes its immediate subfolders. Loose files at the source root get a separate card. In **Folders**, select any directory and switch between albums, artists, songs and subfolders. Toggle **Include subfolders** to change the scope. Right-click a folder and choose **Pin to My Categories** for quick access.
 - **Browse metadata**. Use semicolons to separate multiple genres or tags. Missing values appear under **Unspecified**. Artist pages stay within the category. Play All on the album grid uses the selected edition of each album. Switch to **Songs** to see all matching editions. PhonoCove remembers the view, quality filter and scroll position for each category.
 - **Combine sources**. Choose **New Category** and search by folder path. Command-click to select folders across drives. With no folders selected, all sources are included. **All rules** and **Any rule** both apply within the selected folders. For example, use All rules to find high-resolution Jazz releases from 1990 through 1999. Results update as you add music or edit its details.
+- **Rule groups** support up to eight groups of twelve conditions. For example, match Jazz or Soul in the first group, then exclude albums containing Live in the second. All groups must pass. Select a group to edit or remove it and save the category to apply the changes.
+- **Album plays** checks all editions before applying folder and track filters. Select never played, some tracks played, every track played in at least one complete edition, or last played over 90 days ago. A play counts after 30 seconds or half the track, whichever is shorter. A count with no known date cannot establish a 90-day gap.
+- **Music Features** in the category editor accepts inclusive ranges for tempo, energy and instrumentalness, plus key, moods, instruments, styles and scenes. Separate alternatives with semicolons. All filled fields, album activity, additional groups and exclusions always apply. Preview shows current counts. Missing required features fail the match until a local agent supplies them. Saved rules work with MCP off.
 - **Find gaps**. Filter for missing release years or artwork. Artwork rules use the latest **Check Album Artwork** result from the current session. Run it from the “…” menu. Offline sources are skipped.
 
-Right-click a saved category to edit or remove it. Categories are local and included in library backups. Removing one leaves your files in place. If the mount path changes, edit the category to select the new folder.
+Open **Categories → My Categories** to see all saved categories together. Right-click a card to edit or remove it. Categories are local and included in library backups. Removing one leaves your files in place. If the mount path changes, edit the category to select the new folder.
 
 ## Network music folders
 

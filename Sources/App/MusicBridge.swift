@@ -132,7 +132,7 @@ enum MusicRPC {
     ]
 
     static let musicNames = Set(musicTools.compactMap { $0["name"] as? String })
-    static let catalog = musicTools + MetadataProtocol.tools()
+    static let catalog = musicTools + MetadataProtocol.tools() + DiscoveryProtocol.tools
     static let permissionsRequest = Data("permissions".utf8)
 
     struct Request {

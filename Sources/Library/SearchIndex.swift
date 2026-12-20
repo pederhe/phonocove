@@ -97,6 +97,7 @@ struct TrackLookup {
     var entries: [Track]
     var locations: [String: Int] = [:]
     var searchable: [String] = []
+    let snapshotID = UUID().uuidString
     var revision: Int
     private var initials = [String](), spelling = [String]()
 

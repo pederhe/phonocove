@@ -479,6 +479,7 @@ private final class SettingsForm: NSView {
 
         let choices: [(String, String, WritableKeyPath<MCPPermissions, Bool>)] = [
             (L("sharing.music"), L("sharing.musicHint"), \.music),
+            (L("sharing.agent"), L("sharing.agentHint"), \.agent),
             (L("sharing.metadata"), L("sharing.metadataHint"), \.metadata),
             (L("sharing.proposals"), L("sharing.proposalsHint"), \.proposals)
         ]
@@ -500,7 +501,7 @@ private final class SettingsForm: NSView {
             }
             addSubview(check)
         }
-        finishRow(96)
+        finishRow(122)
     }
 
     func privacy() {

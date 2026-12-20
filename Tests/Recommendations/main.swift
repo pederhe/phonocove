@@ -114,10 +114,12 @@ precondition(mutation["error"] != nil)
 let valid = try rpc("tools/call", ["name": "search_library", "arguments": ["query":"jazz"], "privateNote": "skip"])
 precondition((valid["result"] as? MusicRPC.Object)?["isError"] as? Bool == false)
 print("Music MCP: discovery, initialization, read-only tools, minimal payload passed")
-for mask in 0..<8 {
-    let access = MCPPermissions(music: mask & 1 != 0, metadata: mask & 2 != 0, proposals: mask & 4 != 0)
+for mask in 0..<16 {
+    var access = MCPPermissions(music: mask & 1 != 0, metadata: mask & 2 != 0, proposals: mask & 4 != 0)
+    access.agent = mask & 8 != 0
     var expected = Set<String>()
-    if access.music { expected.formUnion(["search_library", "get_audio_features", "get_music_profile"]) }
+    if access.agent { expected.formUnion(DiscoveryProtocol.names) }
+    if access.music || access.agent { expected.formUnion(["search_library", "get_audio_features", "get_music_profile"]) }
     if access.metadata { expected.formUnion(MetadataProtocol.reads) }
     if access.proposals {
         expected.formUnion(MetadataProtocol.submission)
@@ -134,7 +136,25 @@ for mask in 0..<8 {
     precondition(Set(tools.compactMap { $0["name"] as? String }) == expected && tools.count == expected.count)
     precondition(!access.allows("apply_changes"))
 }
+let oldAccess = try JSONDecoder().decode(MCPPermissions.self, from: Data(#"{"music":true,"metadata":false,"proposals":false}"#.utf8))
+precondition(!oldAccess.agent && !oldAccess.allows("get_track_files") && !oldAccess.allows("save_playlist"))
+for (args, ok) in [(#"{"offset":-1}"#, false), (#"{"offset":true}"#, false), (#"{"offset":2}"#, true)] {
+    let req = MusicRPC.Request(Data("{\"name\":\"list_categories\",\"arguments\":\(args)}".utf8))!
+    precondition(DiscoveryProtocol.accepts(req) == ok, args)
+}
+// Exercise the public examples against the real schemas, including nested
+// filters, without needing any particular agent, running app or audio files.
+let recipes = try String(contentsOfFile: "skills/phonocove/references/tools.md", encoding: .utf8)
+let samples = recipes.components(separatedBy: "```json\n").dropFirst().map {
+    String($0.components(separatedBy: "\n```")[0])
+}
+let sampleNames = ["set_music_features", "preview_category"]
+precondition(samples.count == sampleNames.count)
+for (name, sample) in zip(sampleNames, samples) {
+    let req = MusicRPC.Request(Data("{\"name\":\"\(name)\",\"arguments\":\(sample)}".utf8))!
+    precondition(DiscoveryProtocol.accepts(req))
+}
 let stopped = MusicRPC.reply(Data(#"{"jsonrpc":"2.0","id":3,"method":"tools/list"}"#.utf8)) { _ in nil }
 precondition(String(decoding: stopped!, as: UTF8.self).contains(#""tools":[]"#))
 precondition(MusicCandidate.label("AC/DC") == "AC/DC" && MusicCandidate.label(" ~/Music").isEmpty)
-print("MCP: all eight local permission combinations and disabled service passed")
+print("MCP: all sixteen local permission combinations and disabled service passed")

@@ -195,11 +195,7 @@ extension Player {
     private var groupGap: CGFloat { min(19, max(5, floor((rail.bounds.height - 10 * sideStep - 70) / 3))) }
     private var libraryTop: CGFloat { sideStep + groupGap }
     private var myMusicTop: CGFloat { libraryTop + 21 + 6 * sideStep + groupGap }
-    private var myCategoriesTop: CGFloat { myMusicTop + 21 + 2 * sideStep + groupGap }
-    var playlistsTop: CGFloat {
-        let count = prefs.browsing.saved.count
-        return myCategoriesTop + (count == 0 ? 0 : 21 + groupGap + CGFloat(count) * sideStep)
-    }
+    var playlistsTop: CGFloat { myMusicTop + 21 + 2 * sideStep + groupGap }
 
     func paintSide(_ c: Surface) {
         let active = window.isMainWindow || !window.isVisible
@@ -217,7 +213,7 @@ extension Player {
         func entry(_ n: Int, _ y: CGFloat, _ name: String, _ sym: String, _ menu: (() -> Void)? = nil) {
             let r = R(x: 2, y: y, width: rowWidth, height: sideStep)
             guard r.intersects(c.visibleRect) else { return }
-            let current = section == n && (n != categorySection || shelfRequest.category?.kind != .custom)
+            let current = section == n
             if current {
                 box(r, 8, active ? selectionFill : soft)
             } else if c.hover == c.hits.count {
@@ -244,24 +240,6 @@ extension Player {
         }
         entry(luckySection, 0, views[luckySection], symbols[luckySection]) { self.luckyMenu().show() }
         for i in 5..<7 { entry(i, myMusicTop + 21 + CGFloat(i - 5) * sideStep, views[i], symbols[i]) }
-        let saved = prefs.browsing.saved
-        if !saved.isEmpty {
-            caption(L("category.mine"), myCategoriesTop)
-            c.button("plus", R(x: rowWidth - 34, y: myCategoriesTop - 4, width: 31, height: 28), 12, pale, L("category.create")) { self.editCategory() }
-            for i in rows(c, myCategoriesTop + 21, sideStep, saved.count) {
-                let item = saved[i], scope = CategoryScope.custom(item)
-                let y = myCategoriesTop + 21 + CGFloat(i) * sideStep
-                let r = R(x: 2, y: y, width: rowWidth, height: sideStep)
-                let current = section == categorySection && shelfRequest.category == scope
-                if current { box(r, 8, active ? selectionFill : soft) }
-                else if c.hover == c.hits.count { box(r, 8, ink.withAlphaComponent(0.042)) }
-                icon(item.folders.isEmpty ? "tag" : "folder.badge.plus", R(x: 18, y: r.midY - 10, width: 24, height: 20), 15, tint)
-                label(item.name, R(x: 47, y: y, width: rowWidth - 52, height: sideStep), 13, fg, current ? .medium : .regular)
-                c.tap(r, item.name, menu: { self.categoryMenu(scope).show() }) {
-                    self.navigate(categorySection, category: scope)
-                }
-            }
-        }
         for (i, p) in prefs.lists.enumerated() {
             entry(playlistStart + i, playlistsTop + 21 + CGFloat(i) * sideStep, p.name, p.rule == nil ? "music.note.list" : "sparkles", { self.editList(i) })
         }

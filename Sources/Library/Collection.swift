@@ -4,7 +4,9 @@ import Cocoa
 // Each recording keeps its UUID when the physical key changes. No file tags are written.
 struct Anchor: Codable {
     var uuid = UUID()
-    var registered: Double?, missingSince: Double?
+    var registered: Double?, missingSince: Double?, changed: Double?
+    var features: MusicFeatures?
+    var segmentStart: Double?
     var album: String
     var title: String
     var artist: String
@@ -15,6 +17,7 @@ struct Anchor: Codable {
         title = t.title
         artist = t.artist
         seconds = t.duration
+        segmentStart = t.start == 0 ? nil : t.start
         stamp = t.stamp
     }
 }
@@ -47,15 +50,17 @@ struct RecordShelf: Codable {
         }
         for t in tracks {
             if let a = known[t.id], a.stamp == t.stamp, a.album == t.albumID,
-               a.seconds == t.duration, a.title == t.title, a.artist == t.artist {
-                if a.missingSince != nil { known[t.id]?.missingSince = nil; changed = true }
+               a.seconds == t.duration, (a.segmentStart ?? 0) == t.start, a.title == t.title, a.artist == t.artist {
+                if a.missingSince != nil { known[t.id]?.missingSince = nil; known[t.id]?.changed = now; changed = true }
                 continue
             }
             var entry = Anchor(t)
             entry.registered = now
+            entry.changed = now
             if let old = known[t.id] {
                 entry.uuid = old.uuid
                 entry.registered = old.registered
+                if old.stamp == t.stamp && old.seconds == t.duration, (old.segmentStart ?? 0) == t.start { entry.features = old.features }
                 measurements.removeValue(forKey: t.id)
             }
             known[t.id] = entry
@@ -115,6 +120,16 @@ extension Track {
 
 typealias Corrections = [String: [String: String]]
 extension Player {
+    func updateLocalEdits(_ value: Corrections) {
+        let old = prefs.shelf.edits
+        let now = Date().timeIntervalSince1970
+        for id in Set(value.keys).union(old.keys) where value[id] != old[id] {
+            prefs.shelf.known[id]?.changed = now
+        }
+        registryRevision &+= 1
+        prefs.shelf.edits = value
+    }
+
     func correct(_ changes: Corrections, reset: Bool = false) {
         guard !changes.isEmpty else { return }
         let before = prefs.shelf.edits
@@ -125,7 +140,7 @@ extension Player {
         }
         guard before != edits else { return }
         previousEdits = before
-        prefs.shelf.edits = edits
+        updateLocalEdits(edits)
         save()
         recompute(index: true)
         message(L("collection.updatedTrackInfoLocallyUndo", changes.count), .success, seconds: 5,
@@ -216,7 +231,10 @@ extension RecordShelf {
     var valid: Bool {
         func key(_ s: String) -> Bool { !s.isEmpty && s.utf8.count <= 16384 && !s.utf8.contains(0) }
         guard known.count <= 500000, Set(known.values.map(\.uuid)).count == known.count,
-              known.allSatisfy({ key($0.key) && key($0.value.album) && $0.value.seconds > 0 && $0.value.seconds < 1e9 }),
+              known.allSatisfy({ id, anchor in
+                  key(id) && key(anchor.album) && anchor.seconds > 0 && anchor.seconds < 1e9 &&
+                      (0..<1e9).contains(anchor.segmentStart ?? 0) && (anchor.features?.valid ?? true)
+              }),
               [ratings,albumRatings].allSatisfy({ $0.allSatisfy { key($0.key) && (1...5).contains($0.value) } }),
               favorites.allSatisfy(key),
               events.allSatisfy({ key($0.key) && $0.value.allSatisfy { $0 >= 0 && $0 < 1e12 } }),

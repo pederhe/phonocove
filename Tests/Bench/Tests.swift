@@ -115,6 +115,12 @@
             let boxes = controls(NSButton.self).filter { permissionTitles.contains($0.title) }
             precondition(boxes.map(\.title) == permissionTitles && boxes.allSatisfy { $0.isEnabled && $0.state == .off })
             precondition(!controls(NSButton.self).contains { $0.title == L("sharing.reset") || $0.title == L("sharing.copy") })
+            let local = controls(NSButton.self).first { $0.title == L("sharing.agent") }!
+            precondition(local.state == .off && local.isEnabled)
+            local.performClick(nil)
+            precondition(mcp.selection.permissions.agent && !mcp.selection.active && musicBridge == nil)
+            local.performClick(nil)
+            precondition(mcp.selection.permissions == MCPPermissions())
             // Editing while off is inert. Each checkbox changes only its own grant.
             boxes[2].performClick(nil)
             precondition(mcp.selection.permissions == MCPPermissions(proposals: true) && musicBridge == nil && MusicBridge.current(in: homeDir) == nil)
