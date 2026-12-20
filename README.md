@@ -24,7 +24,7 @@ PhonoCove is a lightweight native macOS player for music on your Mac, external d
 
 > Pick a few piano trio records I haven't played lately. Start with artists I like.
 
-Open **For You** in the sidebar to play local picks. To use AI, select a signed-in official CLI in **Recommendation Settings**, preview a request and generate picks. Save a prompt as a personal station. Your preferences and stations stay on this Mac when you switch providers. [Recommendations and stations](docs/Getting-Started.md#listening-journal-and-for-you)
+Open **For You** in the sidebar to play local picks. Select a signed-in official CLI in **Recommendation Settings**, then click **Get AI Picks**. Keep listening while the selection updates in the background. You can also describe what you want to hear to create a personal station. Your preferences and stations stay on this Mac when you switch providers. [Recommendations and stations](docs/Getting-Started.md#listening-journal-and-for-you)
 
 > Find albums with audio format tags in their titles. Keep edition details and show me the changes side by side.
 

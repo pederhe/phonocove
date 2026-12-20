@@ -58,37 +58,61 @@ extension Player {
         return stationTop + 48 + CGFloat(rows) * 80
     }
 
+    // The previous picks remain playable. Only the small cancel button stops a running job.
+    private func generationControl(_ c: Surface, right: CGFloat, station: MusicStation? = nil) -> CGFloat {
+        if let job = music.task {
+            let status = job.station == nil ? L("music.generating") : L("music.updatingStation")
+            let span = width(status, 13, .medium) + 38
+            label(status, R(x: right - span, y: 0, width: span - 32, height: 32), 13, linkBlue, .medium)
+            c.button("xmark.circle", R(x: right - 32, y: 0, width: 32, height: 32), 16, ink, L("music.cancel")) {
+                // A double-click on Generate must not also hit the newly drawn cancel button.
+                if let event = NSApp.currentEvent, event.type == .leftMouseDown, event.clickCount > 1 { return }
+                self.cancelGeneration(job)
+            }
+            return right - span - 10
+        }
+        if chosenProvider != nil && !music.loaded {
+            let text = L("music.loading")
+            let span = width(text, 13, .medium) + 4
+            label(text, R(x: right - span, y: 0, width: span, height: 32), 13, pale, .medium)
+            return right - span - 10
+        }
+        let needsSetup = chosenProvider == nil
+        let text = needsSetup ? L("forYou.configure") : (station == nil ? L("music.generate") : L("music.refreshStation"))
+        let span = width(text, 13, .medium) + 44
+        c.pill(text, needsSetup || station == nil ? "sparkles" : "arrow.clockwise",
+               R(x: right - span, y: 0, width: span, height: 32)) {
+            if needsSetup || self.chosenProvider == nil { self.showSettings(.recommendations) }
+            else if let station { self.requestMusic(.station(station.request)) }
+            else { self.requestMusic() }
+        }
+        return right - span - 10
+    }
+
     func recommendationPage(_ c: Surface) {
+        // Keep the first-run import and demo controls under the For You header.
+        if library.roots.isEmpty && library.tracks.isEmpty && music.cache.stations?.isEmpty != false {
+            welcomePage(c)
+            return
+        }
         let w = c.bounds.width
         if let station = currentStation {
             stationPage(c, station)
             return
         }
         let plan = catalog.picks
-        let busy = music.task != nil
         let ready = chosenProvider != nil && music.loaded
         let heading = catalog.hasDailyPicks ? L("forYou.daily") : L("forYou.local")
-        let generate = busy ? L("music.cancel") : (ready ? L("music.generate") : L("forYou.configure"))
         var right = w - 2
-        func action(_ text: String, _ symbol: String, primary: Bool = false, _ run: @escaping () -> Void) {
-            let span = width(text, 13, .medium) + 44
-            right -= span
-            c.pill(text, symbol, R(x: right, y: 0, width: span, height: 32), primary: primary, run)
-            right -= 10
-        }
         if let plan {
-            action(L("artistEdit.playAll"), "play.fill", primary: true) { self.playMusicPlan(plan) }
+            let all = L("artistEdit.playAll")
+            let span = width(all, 13, .medium) + 44
+            c.pill(all, "play.fill", R(x: right - span, y: 0, width: span, height: 32), primary: true) {
+                self.playMusicPlan(plan)
+            }
+            right -= span + 10
         }
-        action(generate, busy ? "stop.fill" : "sparkles") {
-            if self.music.task != nil {
-                self.cancelMusicJob()
-                self.message(L("music.cancelled"))
-            } else if self.chosenProvider == nil {
-                self.showSettings(.recommendations)
-            } else if self.music.loaded {
-                self.requestMusic()
-            } else { self.message(L("music.working")) }
-        }
+        right = generationControl(c, right: right)
         let pages = ((plan?.choices.count ?? 0) + pickColumns - 1) / pickColumns
         let current = min(pickPage, max(0, pages - 1))
         if pages > 1 {
@@ -227,15 +251,7 @@ extension Player {
                R(x: w - playWidth - 2, y: 0, width: playWidth, height: 32), primary: true) {
             self.toggleStation(station)
         }
-        let busy = music.task != nil
-        let refresh = busy ? L("music.cancel") : L("music.refreshStation")
-        let span = width(refresh, 13, .medium) + 44
-        c.pill(refresh, busy ? "stop.fill" : "arrow.clockwise",
-               R(x: w - playWidth - span - 12, y: 0, width: span, height: 32)) {
-            if self.music.task != nil { self.cancelMusicJob() }
-            else if self.chosenProvider == nil { self.showSettings(.recommendations) }
-            else { self.requestMusic(request: station.request) }
-        }
+        _ = generationControl(c, right: w - playWidth - 12, station: station)
         label(station.request, R(x: 1, y: 44, width: w - 2, height: 30), 21, ink, .bold)
         let status = active ? stationStatus + " · " : ""
         label(status + stationSummary(plan), R(x: 1, y: 76, width: w - 2, height: 20), 13, active ? linkBlue : pale)

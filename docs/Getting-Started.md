@@ -61,9 +61,13 @@ Open **For You** in the sidebar for local or cached picks. During a NAS scan, yo
 
 To record detailed history, turn on the listening journal in **Settings → Data & Privacy**. **Recently Played → Listening summary** covers the last 1,024 ended plays. Clearing the journal leaves favorites, recent items and standard counts intact.
 
-Sign in with an installed official CLI and select it in **For You → Recommendation Settings**. Selecting a service sends nothing. Choose **Preview and generate** in For You to sample full albums. The menu bar command also samples full albums from unfiltered Albums and Recently Added views. Elsewhere it samples individual tracks. Check the request and usage settings before sending. A background task can be cancelled and will never start playback. Play the cached results when ready. Switch picks or restore your queue without calling AI. Edit your own preferences separately from inferred suggestions.
+Sign in with an installed official CLI and select it in **For You → Recommendation Settings**. Selecting a service sends nothing. Click **Get AI Picks** in For You to send a background request. It may use your plan allowance. Keep listening or browse another page. The new picks appear when ready and leave your playback and queue intact. Click × beside the progress label to cancel. Cancellation or failure keeps your previous picks.
 
-**Personal stations** stores up to eight requests and their latest selections. Click a station card to review the picks and their descriptions. Use the card’s button to play, pause or resume. The active station is highlighted. Click its name in the playback bar to return to the station from another page. You can also ask for similar artists or genres locally. Refreshing a station requires confirmation. Automatic updates are separately opt-in for Codex and agy, at most once in 24 hours while viewing an unfiltered album wall. Claude Code is manual only.
+For You samples full albums. The menu bar command also samples full albums from unfiltered Albums and Recently Added views. Elsewhere it samples individual tracks. Switch picks or restore your queue without calling AI. Edit your own preferences separately from inferred suggestions.
+
+Choose **New station**, describe the music you want and click **Create Station**. PhonoCove saves up to eight personal stations with their latest picks. Click a station card to review the picks and their descriptions. Use the card’s button to play, pause or resume. The active station is highlighted. Click its name in the playback bar to return to the station from another page. You can also ask for similar artists or genres locally. Click **Refresh with AI** in the station or its menu to update the picks in the background.
+
+Automatic updates are separately opt-in for Codex and agy, at most once in 24 hours while viewing an unfiltered album wall. Claude Code is manual only.
 
 **Clear recommendations and stations** also removes saved notes and inferred preferences and stops automatic updates. Turning the provider off keeps cached selections available. Clearing saved data preserves current playback.
 

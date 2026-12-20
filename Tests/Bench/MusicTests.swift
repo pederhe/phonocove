@@ -4,12 +4,13 @@ import AppKit
 extension Player {
     func measureRecommendations() {
         let begin = DispatchTime.now().uptimeNanoseconds
-        let sample = try! MusicRequest.prepare(.codex, index: catalog.byID, wall: catalog.albums, state: prefs,
+        let sample = try! MusicRequest.prepare(index: catalog.byID, wall: catalog.albums, state: prefs,
                                               listens: [], offline: [], request: "")
         let plan = sample.localPlan(MusicTaste(), avoiding: [])!
         let preparation = Double(DispatchTime.now().uptimeNanoseconds - begin) / 1e6
-        precondition((1...64).contains(sample.keys.count) && sample.prompt.utf8.count < 50_000)
-        precondition(!sample.prompt.contains("BenchmarkMusic") && !sample.prompt.contains("/Volumes"))
+        let prompt = try! sample.brief.prompt()
+        precondition((1...64).contains(sample.keys.count) && prompt.utf8.count < 50_000)
+        precondition(!prompt.contains("BenchmarkMusic") && !prompt.contains("/Volumes"))
         var times = [Double]()
         for n in 0..<1000 {
             let t0 = DispatchTime.now().uptimeNanoseconds
@@ -18,13 +19,127 @@ extension Player {
             times.append(Double(DispatchTime.now().uptimeNanoseconds - t0) / 1e6)
         }
         times.sort()
-        print("50k bounded selection ms", preparation, "input bytes", sample.prompt.utf8.count,
+        print("50k bounded selection ms", preparation, "input bytes", prompt.utf8.count,
               "cached resolve p95 ms", times[949], "p99 ms", times[989])
         precondition(times[949] < 16 && music.task == nil && journal == nil)
         let search = MusicQuery(index: catalog.byID, measured: [:], taste: nil)
         let result = search.respond(MusicRPC.Request(Data(#"{"name":"search_library","arguments":{"query":"no-match-123"}}"#.utf8))!)!
         let page = try! JSONSerialization.jsonObject(with: result) as! MusicRPC.Object
         precondition(page["nextOffset"] as? Int == 1024)
+    }
+
+    @MainActor func verifyBackgroundPicks(_ snap: (String, NSView?) -> Void) async {
+        @MainActor func until(_ line: Int = #line, _ condition: () -> Bool) async {
+            for _ in 0..<500 {
+                if condition() { return }
+                try! await Task.sleep(nanoseconds: 20_000_000)
+            }
+            fatalError("Background picks timeout at \(line)")
+        }
+        let previous = music.cache.daily!.created, queueBefore = prefs.queue, track = now?.id
+        let original = music.invoke
+        defer {
+            chooseMusicProvider(nil)
+            music.invoke = original
+        }
+        let started = DispatchSemaphore(value: 0), resume = DispatchSemaphore(value: 0)
+        music.invoke = { _, provider, prompt in
+            precondition(!Thread.isMainThread && provider == .codex && !prompt.contains(homeDir.path))
+            started.signal()
+            precondition(resume.wait(timeout: .now() + 10) == .success)
+            return Data(#"{"picks":[{"id":1,"reason":"updated"}]}"#.utf8)
+        }
+        chooseMusicProvider(.codex)
+        banner = ""
+        snap("for-you", nil)
+        let generate = page.hits.first { $0.tip == L("music.generate") }!
+        generate.click()
+        let pending = music.task!
+        generate.click()
+        await until { started.wait(timeout: .now()) == .success }
+        setDailyUpdates(false)
+        precondition(window.attachedSheet == nil && music.task === pending)
+        precondition(catalog.picks?.created == previous && music.cache.daily?.created == previous)
+        snap("ai-working", nil)
+        let cancel = page.hits.first { $0.tip == L("music.cancel") }!
+        precondition(!page.hits.contains { $0.tip == L("music.generate") })
+        precondition(page.hits.contains { $0.tip == L("artistEdit.playAll") })
+        resume.signal()
+        await until { catalog.picks?.choices.first?.reason == "updated" }
+        precondition(music.task == nil && !music.cache.autoDue && window.attachedSheet == nil)
+
+        // A cancelled CLI might still deliver a late reply. A stale cancel must not stop a newer job.
+        let saved = music.cache.daily!.created
+        (musicMenu().item(withTitle: L("music.generate")) as! MenuAction).activate()
+        await until { started.wait(timeout: .now()) == .success }
+        cancel.click()
+        precondition(music.task != nil)
+        (musicMenu().item(withTitle: L("music.cancel")) as! MenuAction).activate()
+        resume.signal()
+        precondition(music.task == nil)
+        music.invoke = { _, _, _ in Data("invalid".utf8) }
+        requestMusic()
+        await until { music.task == nil }
+        precondition(music.cache.daily?.created == saved && catalog.picks?.created == saved && banner == L("music.failed"))
+
+        // Switching providers cancels the active request, even if its reply is already on the way.
+        music.invoke = { _, _, _ in
+            started.signal()
+            precondition(resume.wait(timeout: .now() + 10) == .success)
+            return Data(#"{"picks":[{"id":2,"reason":"stale"}]}"#.utf8)
+        }
+        requestMusic()
+        await until { started.wait(timeout: .now()) == .success }
+        let oldClient = music.task!.client
+        chooseMusicProvider(.claude)
+        precondition(music.task == nil && oldClient.isCancelled)
+        resume.signal()
+
+        // Station refresh and creation use the same non-modal path, even after leaving the page.
+        let station = music.cache.stations!.first!
+        music.invoke = { _, provider, prompt in
+            precondition(!Thread.isMainThread && provider == .claude && prompt.contains(station.request))
+            return Data(#"{"picks":[{"id":2,"reason":"station updated"}]}"#.utf8)
+        }
+        showStation(station.request)
+        snap("ai-station", nil)
+        page.hits.first { $0.tip == L("music.refreshStation") }!.click()
+        await until { currentStation?.plan.choices.first?.reason == "station updated" }
+        precondition(window.attachedSheet == nil && music.cache.stations?.count == 2)
+        let updated = currentStation!
+        music.invoke = { _, _, _ in Data(#"{"picks":[{"id":1,"reason":"menu refresh"}]}"#.utf8) }
+        (stationActions(updated).item(withTitle: L("music.refreshStation")) as! MenuAction).activate()
+        await until { currentStation?.plan.choices.first?.reason == "menu refresh" }
+        showStation(nil)
+        chooseMusicProvider(.agy)
+        music.invoke = { _, provider, prompt in
+            precondition(provider == .agy && prompt.contains("Piano trio"))
+            return Data(#"{"picks":[{"id":1,"reason":"new station"}]}"#.utf8)
+        }
+        requestMusic(.station("Piano trio"))
+        navigate(1)
+        await until { music.task == nil && catalog.albums.count == 3 }
+        precondition(section == 1 && music.cache.stations?.first?.request == "Piano trio")
+        precondition(music.cache.daily?.created == saved && !playing && now?.id == track && prefs.queue == queueBefore)
+        // Automatic picks need both opt-in and a free daily slot. They never steal focus.
+        music.cache.lastAttempt = nil
+        requestMusic(.automatic)
+        precondition(music.task == nil)
+        prefs.updateDaily = true
+        music.invoke = { _, provider, _ in
+            precondition(!Thread.isMainThread && provider == .agy)
+            return Data(#"{"picks":[{"id":1,"reason":"automatic"}]}"#.utf8)
+        }
+        requestMusic(.automatic)
+        await until { music.task == nil }
+        precondition(section == 1 && !music.cache.autoDue && music.cache.daily?.choices.first?.reason == "automatic")
+        requestMusic(.automatic)
+        precondition(music.task == nil)
+        setDailyUpdates(false)
+        navigate(recommendationsSection)
+        await until { catalog.picks?.choices.first?.reason == "automatic" }
+        precondition(window.attachedSheet == nil && music.task == nil && !playing && prefs.queue == queueBefore)
+        print("One-click AI picks, background response, cancellation, failure, station refresh and navigation passed")
     }
 
     @MainActor func verifyMusicSharing() async {

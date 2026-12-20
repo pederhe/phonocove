@@ -994,12 +994,12 @@
 "music.title" = "For You";
 "music.off" = "Off";
 "music.provider" = "AI service · %@";
-"music.chosen" = "%@ selected. Open For You to preview a request.";
-"music.generate" = "Preview and generate…";
+"music.chosen" = "%@ selected. Click Get AI Picks to start.";
+"music.generate" = "Get AI Picks";
 "music.cancel" = "Cancel generation";
 "music.cancelled" = "Generation cancelled.";
 "music.daily" = "Automatic update · at most once per 24 hours";
-"music.disclosure" = "%@ runs on this Mac and may send titles, artists, genres, ratings, recent listening summaries and any preferences or request you enter to its service. It may use plan limits or paid credits. Sign in with the official CLI. Automatic updates use the same fields without another preview.";
+"music.disclosure" = "Allow %@ to update picks automatically at most once every 24 hours? The service may receive music details, listening summaries and preferences, and use your allowance. You can turn this off in Recommendation Settings.";
 "music.enable" = "Enable automatic updates";
 "music.play" = "Play recommendations";
 "forYou.stop" = "End recommendations";
@@ -1011,10 +1011,11 @@
 "forYou.playStation" = "Play station";
 "forYou.unavailable" = "Unavailable";
 "music.empty" = "No saved recommendations yet";
-"music.preview" = "Preview request to %@";
-"music.send" = "Send once";
-"music.working" = "Preparing recommendations in the background…";
-"music.ready" = "%@ picks ready. Select For You in the sidebar.";
+"music.generating" = "AI is picking…";
+"music.updatingStation" = "Updating station…";
+"music.loading" = "Loading picks…";
+"music.working" = "AI is picking music in the background…";
+"music.ready" = "%@ new picks ready.";
 "music.noCandidates" = "No picks available. Check your music sources or try again later.";
 "music.missing" = "Could not find %@. Check your CLI installation.";
 "music.failed" = "Generation failed or timed out. Check CLI sign-in and usage. Previous picks are unchanged.";
@@ -1035,14 +1036,14 @@
 
 "music.stations" = "Personal stations";
 "music.newStation" = "New station…";
-"music.stationHelp" = "Describe what you want to hear. Keep up to eight stations on this Mac. You can review the request before sending it.";
+"music.stationHelp" = "Describe what you’d like to hear. AI will pick music in the background. You can save up to eight stations.";
 "music.stationExample" = "Late night jazz with piano and bass";
-"music.review" = "Review request";
+"music.createStation" = "Create Station";
 "music.moreLocal" = "Find more locally by artist or genre";
-"music.refreshStation" = "Preview a new selection…";
+"music.refreshStation" = "Refresh with AI";
 "music.deleteStation" = "Delete station";
 "music.stationLimit" = "Station limit reached. Delete one before creating another.";
-"music.stationReady" = "Your station is ready in For You.";
+"music.stationReady" = "Personal station updated.";
 
 "music.shared" = "MCP configuration copied. Paste it only into trusted clients.";
 "music.bridgeError" = "Couldn’t start the local connection. Try again.";
@@ -1135,9 +1136,9 @@
 "settings.diagnosticsHint" = "Inspect the output format, buffer and decoder performance.";
 "settings.service" = "Recommendations";
 "settings.provider" = "AI service";
-"settings.providerHint" = "Selecting a service sends nothing. Sign in using its official CLI.";
+"settings.providerHint" = "Sign in with the official CLI. Selecting a service sends nothing. AI picks and station requests share music details, listening summaries, preferences and requests with the selected tool and may use your plan allowance.";
 "settings.daily" = "Automatic updates";
-"settings.dailyHint" = "At most once per 24 hours. Requests are sent without a preview.";
+"settings.dailyHint" = "Refresh picks in the background at most once every 24 hours.";
 "settings.manualHint" = "Select Codex or Antigravity for automatic updates. Claude Code supports manual requests only.";
 "settings.localData" = "Local data";
 "settings.taste" = "Listening preferences";

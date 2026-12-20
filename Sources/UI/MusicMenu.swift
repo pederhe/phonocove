@@ -28,7 +28,7 @@ extension Player {
             offerDailyUpdate()
         } else {
             prefs.updateDaily = false
-            cancelMusicJob()
+            if music.task?.target == .automatic { cancelMusicJob() }
         }
         save()
         settingsWindow?.reload(.recommendations)
@@ -70,10 +70,10 @@ extension Player {
             }
         }
         if let provider = chosenProvider {
-            if music.task == nil {
-                menu.option(L("music.generate")) { self.requestMusic() }.isEnabled = music.loaded
+            if let job = music.task {
+                menu.option(L("music.cancel")) { self.cancelGeneration(job) }
             } else {
-                menu.option(L("music.cancel")) { self.cancelMusicJob(); self.message(L("music.cancelled")) }
+                menu.option(L("music.generate")) { self.requestMusic() }.isEnabled = music.loaded
             }
             if provider != .claude {
                 menu.option(L("music.daily"), prefs.updateDaily == true) {
@@ -103,8 +103,10 @@ extension Player {
     }
 
     func newStation() {
-        guard chosenProvider != nil else { showSettings(.recommendations); return }
-        guard music.loaded, music.task == nil else { message(L("music.working")); return }
+        guard let provider = chosenProvider else { showSettings(.recommendations); return }
+        guard music.loaded else { message(L("music.loading")); return }
+        guard music.task == nil else { message(L("music.working")); return }
+        guard !catalog.byID.entries.isEmpty else { message(L("lucky.empty")); return }
         let stations = music.cache.stations ?? []
         guard stations.count < 8 else { message(L("music.stationLimit")); return }
         let alert = NSAlert()
@@ -113,12 +115,14 @@ extension Player {
         let input = NSTextField(frame: NSRect(x: 0, y: 0, width: 390, height: 26))
         input.placeholderString = L("music.stationExample")
         alert.accessoryView = input
-        alert.addButton(withTitle: L("music.review"))
+        alert.addButton(withTitle: L("music.createStation"))
         alert.addButton(withTitle: L("action.cancel"))
         alert.window.initialFirstResponder = input
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
-        let request = String(input.stringValue.trimmingCharacters(in: .whitespacesAndNewlines).prefix(200))
-        if !request.isEmpty { requestMusic(request: request) }
+        alert.beginSheetModal(for: window) { response in
+            guard response == .alertFirstButtonReturn, self.chosenProvider == provider else { return }
+            let request = String(input.stringValue.trimmingCharacters(in: .whitespacesAndNewlines).prefix(200))
+            if !request.isEmpty { self.requestMusic(.station(request)) }
+        }
     }
 
     func stationActions(_ station: MusicStation) -> NSMenu {
@@ -127,12 +131,16 @@ extension Player {
         if !station.artists.isEmpty || !station.genres.isEmpty {
             sub.option(L("music.moreLocal")) { self.playLocalChoices(station: station) }
         }
-        sub.option(L("music.refreshStation")) { self.requestMusic(request: station.request) }
-            .isEnabled = chosenProvider != nil && music.task == nil
+        if let job = music.task, job.station == station.request {
+            sub.option(L("music.cancel")) { self.cancelGeneration(job) }
+        } else {
+            sub.option(L("music.refreshStation")) { self.requestMusic(.station(station.request)) }
+                .isEnabled = chosenProvider != nil && music.loaded && music.task == nil
+        }
         sub.sep()
         sub.option(L("music.deleteStation")) {
             guard self.confirm(L("music.deleteStation"), station.request, L("music.deleteStation")) else { return }
-            self.cancelMusicJob()
+            if self.music.task?.station == station.request { self.cancelMusicJob() }
             self.music.cache.stations?.removeAll { $0.id == station.id }
             self.storeMusicCache()
         }
@@ -175,30 +183,6 @@ extension Player {
             } else { value.note = String(note.stringValue.prefix(300)) }
             self.music.cache.taste = value
             self.storeMusicCache()
-        }
-    }
-
-    func previewMusic(_ item: MusicRequest, job: MusicCLI) {
-        let dialog = NSAlert()
-        dialog.messageText = L("music.preview", item.provider.title)
-        dialog.informativeText = L("music.disclosure", item.provider.title)
-        let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 460, height: 210))
-        let text = NSTextView(frame: scroll.bounds)
-        text.isEditable = false
-        text.isRichText = false
-        text.textContainerInset = NSSize(width: 8, height: 8)
-        text.textContainer?.widthTracksTextView = true
-        text.font = .monospacedSystemFont(ofSize: 11, weight: .regular)
-        text.string = item.prompt
-        scroll.documentView = text
-        scroll.hasVerticalScroller = true
-        dialog.accessoryView = scroll
-        dialog.addButton(withTitle: L("action.cancel"))
-        dialog.addButton(withTitle: L("music.send"))
-        dialog.beginSheetModal(for: window) { response in
-            guard self.music.task === job else { return }
-            if response == .alertSecondButtonReturn { self.runMusic(item, job: job) }
-            else { self.cancelMusicJob() }
         }
     }
 }

@@ -7,7 +7,7 @@
 | 目标 | 用户可以做什么 | 合入前的验证 |
 | --- | --- | --- |
 | 2.5.0 收听记录 | 可选地记录实际收听、来源和结束原因，查看摘要，暂停记录、清除。已有收藏、评分与旧计数继续有效。 | 复用现有进度采样。定位、暂停、设备重开、无缝衔接、比较版本、错误、退出分别测试。十万次采样产生零次数据库操作。关闭记录时不创建数据库。 |
-| 2.6.0 推荐 | 自选 Codex、agy 或 Claude Code，预览实际发送的数据，按需生成一批推荐，离线继续听。 | 使用替身程序测试慢响应、超时、取消、畸形结果、额度、过期请求。CLI 同时最多一个。每日自动上限默认一次，自动更新须主动授权。反复换歌、点赞和进入页面不触发调用。 |
+| 2.6.0 推荐 | 自选 Codex、agy 或 Claude Code，点击后在后台生成一批推荐，离线继续听。 | 使用替身程序测试慢响应、超时、取消、畸形结果、额度、过期请求。CLI 同时最多一个。每日自动上限默认一次，自动更新须主动授权。反复换歌、点赞和进入页面不触发调用。 |
 | 2.7.0 偏好记忆 | 查看依据、纠正偏好、保留跨服务商有效的记忆，让新入库的音乐也能进入选曲范围。 | 复用本地索引和有限的近期摘要。只接受有边界的规则，不执行模型生成的代码。区分短期跳过和长期偏好。 |
 | 2.8.0 私人电台 | 用一句话创建电台，保存选曲条件，复用本地队列，取消生成，恢复原队列。 | 生成期间不抢播放。断网与 CLI 不可用时缓存可用。重开电台不重复调用。 |
 | 3.0.0 按需探索 | 用户授权的 AI 客户端可以通过本地 MCP 查询音乐资料和已有音频分析，按需挑选。 | 只读、按需启动、分页且可撤销。无后台监听端口，无额外音频解码。不导出文件路径、设备标识和音频。大型音频模型另行测量内存、速度与听感收益后再决定。 |
@@ -31,7 +31,7 @@
 | MCP | 当前 macOS 账户下的客户端共用一条本机命令。总开关控制 MCP，可分别勾选读取曲库、读取曲目资料和整理规则、提交整理建议。音乐搜索单次最多检查 1,024 首、返回 20 首。切换权限和重启后可复用配置。 | [stdio](../Sources/App/MusicBridge.swift) · [查询](../Sources/Library/MusicQueries.swift) |
 | 整理中心 | 打开后在后台核对版本指纹，跳过未变版本的诊断。提案仅留在内存，最多 500 条，每批请求上限 25 项、8 KiB。人工确认时整批复核，只触发一次索引更新。 | [检查](../Sources/Library/CurationAudit.swift) · [会话](../Sources/Library/Curation.swift) · [权限](../Sources/App/MetadataProtocol.swift) |
 
-自动更新仅支持 Codex 与 agy，Claude Code 每次手动预览。三款工具均使用官方客户端，留声湾不读取其登录凭据。3.1.0 的 CLI 回归使用模拟程序，未验证真实订阅的登录状态、计费来源和服务端结果。请在启用前核对所用客户端的账号和授权设置。参考 [Codex 非交互调用](https://developers.openai.com/codex/noninteractive/)、[Antigravity 流式输入](https://antigravity.google/docs/cli/headless/)、[Antigravity 权限](https://antigravity.google/docs/permissions/)、[Claude Code 集成条款](https://code.claude.com/docs/en/legal-and-compliance)。MCP 测试同时覆盖 [initialize](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle) 与 [server/discover](https://modelcontextprotocol.io/specification/2026-07-28/server/discover)。
+自动更新仅支持 Codex 与 agy，Claude Code 仅支持手动发起。三款工具均使用官方客户端，留声湾不读取其登录凭据。3.1.0 的 CLI 回归使用模拟程序，未验证真实订阅的登录状态、计费来源和服务端结果。请在启用前核对所用客户端的账号和授权设置。参考 [Codex 非交互调用](https://developers.openai.com/codex/noninteractive/)、[Antigravity 流式输入](https://antigravity.google/docs/cli/headless/)、[Antigravity 权限](https://antigravity.google/docs/permissions/)、[Claude Code 集成条款](https://code.claude.com/docs/en/legal-and-compliance)。MCP 测试同时覆盖 [initialize](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle) 与 [server/discover](https://modelcontextprotocol.io/specification/2026-07-28/server/discover)。
 
 ## 验证入口
 

@@ -1,9 +1,30 @@
 import AppKit
 
+final class MusicJob {
+    enum Target: Equatable {
+        case picks, automatic, station(String)
+    }
+
+    let client = MusicCLI()
+    let provider: MusicProvider
+    let target: Target
+
+    init(_ provider: MusicProvider, _ target: Target) {
+        self.provider = provider
+        self.target = target
+    }
+
+    var station: String? {
+        if case .station(let request) = target { return request }
+        return nil
+    }
+}
+
 struct MusicSession {
     var cache = MusicCache()
     var loaded = false, loading = false, scheduled = false
-    var task: MusicCLI?
+    var task: MusicJob?
+    var invoke: (MusicCLI, MusicProvider, String) throws -> Data = { try $0.invoke($1, prompt: $2) }
     var later = [String: Date]()
     var worker = DispatchQueue(label: "phonocove.recommendations", qos: .utility)
     var file: URL { homeDir.appendingPathComponent("Recommendations.json") }
@@ -12,15 +33,13 @@ struct MusicSession {
 // Snapshot only a bounded subset of the wall. Never retain a TrackLookup or
 // Settings copy for the lifetime of an external process.
 struct MusicRequest {
-    var prompt: String
+    var brief: MusicBrief
     var keys: [[String]]
     var revision: Int
-    var provider: MusicProvider
-    var labels: [MusicCandidate]
-    var evidence: [String]
-    var station: String
+    var labels: [MusicCandidate] { brief.candidates }
+    var evidence: [String] { brief.activeArtists }
 
-    static func prepare(_ provider: MusicProvider, index: TrackLookup, wall: [Album], state: Settings,
+    static func prepare(index: TrackLookup, wall: [Album], state: Settings,
                         listens: [Listen], offline: Set<String>, request: String,
                         taste: MusicTaste = MusicTaste(), lessOften: [String] = []) throws -> Self {
         let recent = Set(state.history.prefix(40))
@@ -79,8 +98,7 @@ struct MusicRequest {
             request: request, language: AppLanguage.current.rawValue, preference: taste.note,
             previousTaste: taste.hypothesis, activeArtists: evidence, lessOften: lessOften,
             recentPicksPlayed: accepted, recentPicksSkipped: passed)
-        return Self(prompt: try brief.prompt(), keys: keys, revision: index.revision, provider: provider,
-                    labels: candidates, evidence: evidence, station: request)
+        return Self(brief: brief, keys: keys, revision: index.revision)
     }
 
     func localPlan(_ taste: MusicTaste, avoiding lessOften: [String]) -> MusicPlan? {
@@ -146,8 +164,8 @@ extension Catalog {
             picks = current
             return
         }
-        guard let sample = try? MusicRequest.prepare(.codex, index: byID, wall: albums, state: state,
-                                                    listens: [], offline: offline, request: "") else { return }
+        guard let sample = try? MusicRequest.prepare(index: byID, wall: albums, state: state,
+                                                     listens: [], offline: offline, request: "") else { return }
         picks = available(sample.localPlan(cache.taste ?? MusicTaste(), avoiding: avoid))
         if picks == nil {
             let recent = sample.keys.prefix(12).map { MusicChoice(keys: $0, reason: L("forYou.again")) }
@@ -233,32 +251,43 @@ extension Player {
             self.music.scheduled = false
             guard self.prefs.updateDaily == true, self.music.cache.autoDue, self.chosenProvider != .claude,
                   self.section < 2, self.query.isEmpty, self.quality == .any, !self.library.scanning,
-                  !self.catalog.albums.isEmpty, !self.starting, !self.buffering, self.music.task == nil else { return }
-            self.requestMusic(automatic: true)
+                  !self.catalog.albums.isEmpty, !self.starting, !self.buffering,
+                  self.window.attachedSheet == nil, self.music.task == nil else { return }
+            self.requestMusic(.automatic)
         }
     }
 
     func cancelMusicJob() {
-        music.task?.cancel()
+        music.task?.client.cancel()
         music.task = nil
     }
 
-    func requestMusic(automatic: Bool = false, request: String = "") {
+    func cancelGeneration(_ job: MusicJob) {
+        guard music.task === job else { return }
+        cancelMusicJob()
+        message(L("music.cancelled"))
+    }
+
+    func requestMusic(_ target: MusicJob.Target = .picks) {
         guard let provider = chosenProvider, music.loaded, music.task == nil else { return }
+        if target == .automatic {
+            guard prefs.updateDaily == true, provider != .claude, music.cache.autoDue else { return }
+        }
         guard !catalog.byID.entries.isEmpty else { message(L("lucky.empty")); return }
-        let job = MusicCLI()
+        let job = MusicJob(provider, target)
         music.task = job
+        if section != recommendationsSection && target != .automatic { message(L("music.working")) }
+
+        // Capture the selection at the click, even if the user navigates away while the journal loads.
+        let index = catalog.byID, state = prefs, wall = recommendationAlbums
+        let offline = library.offline, taste = music.cache.taste ?? MusicTaste()
+        let lessOften = music.cache.lessOften ?? []
         let prepare: ([Listen]) -> Void = { [weak self] rows in
             guard let self, self.music.task === job else { return }
-            let index = self.catalog.byID, state = self.prefs
-            let taste = self.music.cache.taste ?? MusicTaste()
-            let lessOften = self.music.cache.lessOften ?? []
-            let wall = self.recommendationAlbums
-            let offline = self.library.offline
             self.music.worker.async {
-                let item = try? MusicRequest.prepare(provider, index: index, wall: wall, state: state,
-                                                     listens: rows, offline: offline, request: request,
-                                                     taste: taste, lessOften: lessOften)
+                guard !job.client.isCancelled else { return }
+                let item = try? MusicRequest.prepare(index: index, wall: wall, state: state,
+                    listens: rows, offline: offline, request: job.station ?? "", taste: taste, lessOften: lessOften)
                 DispatchQueue.main.async {
                     guard self.music.task === job else { return }
                     guard let item else {
@@ -266,8 +295,7 @@ extension Player {
                         self.message(L("music.noCandidates"))
                         return
                     }
-                    if automatic { self.runMusic(item, job: job) }
-                    else { self.previewMusic(item, job: job) }
+                    self.runMusic(item, job: job)
                 }
             }
         }
@@ -275,33 +303,35 @@ extension Player {
         else { prepare([]) }
     }
 
-    func runMusic(_ item: MusicRequest, job: MusicCLI) {
-        guard music.task === job else { return }
-        guard item.revision == catalog.byID.revision, chosenProvider == item.provider else {
+    private func runMusic(_ item: MusicRequest, job: MusicJob) {
+        guard item.revision == catalog.byID.revision, chosenProvider == job.provider else {
             cancelMusicJob()
             message(L("music.stale"))
             return
         }
         music.cache.lastAttempt = Date()
         storeMusicCache(refreshPicks: false)
-        message(L("music.working"))
+        let invoke = music.invoke
         music.worker.async {
             let outcome = Result {
-                try MusicPlan.validated(job.invoke(item.provider, prompt: item.prompt), keys: item.keys)
+                guard !job.client.isCancelled else { throw MusicCLI.Failure.cancelled }
+                let response = try invoke(job.client, job.provider, item.brief.prompt())
+                return try MusicPlan.validated(response, keys: item.keys)
             }
             DispatchQueue.main.async {
                 guard self.music.task === job else { return }
                 self.music.task = nil
-                guard self.chosenProvider == item.provider, item.revision == self.catalog.byID.revision else {
+                guard self.chosenProvider == job.provider, item.revision == self.catalog.byID.revision else {
                     self.message(L("music.stale"))
                     return
                 }
                 switch outcome {
                 case .success(let plan):
-                    if !item.station.isEmpty {
-                        let radio = MusicStation(request: item.station, plan: plan, labels: item.labels)
+                    if let request = job.station {
+                        let radio = MusicStation(request: request, plan: plan, labels: item.labels)
                         guard self.music.cache.saveStation(radio) else { self.message(L("music.stationLimit")); return }
-                        self.storeMusicCache()
+                        self.storeMusicCache(refreshPicks: false)
+                        if self.section == recommendationsSection { self.layout() }
                         self.message(L("music.stationReady"))
                         return
                     }
@@ -310,10 +340,10 @@ extension Player {
                     self.music.cache.taste = taste
                     self.music.cache.daily = plan
                     self.storeMusicCache()
-                    self.message(L("music.ready", plan.choices.count))
+                    if job.target != .automatic { self.message(L("music.ready", plan.choices.count)) }
                 case .failure(let error):
                     if let reason = error as? MusicCLI.Failure, reason == .missing {
-                        self.message(L("music.missing", item.provider.title))
+                        self.message(L("music.missing", job.provider.title))
                     } else { self.message(L("music.failed")) }
                 }
             }
@@ -356,7 +386,6 @@ extension Player {
     }
 
     func playLocalChoices(station: MusicStation? = nil) {
-        let provider = chosenProvider ?? .codex
         var rules = music.cache.taste ?? MusicTaste()
         if let station {
             rules.artists = station.artists
@@ -368,7 +397,7 @@ extension Player {
         let token = UUID()
         lucky.pending = token
         builder.async {
-            let request = try? MusicRequest.prepare(provider, index: index, wall: wall, state: state,
+            let request = try? MusicRequest.prepare(index: index, wall: wall, state: state,
                 listens: [], offline: offline, request: "")
             var plan = request?.localPlan(taste, avoiding: lessOften)
             if station != nil, let request {

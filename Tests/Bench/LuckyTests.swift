@@ -202,9 +202,10 @@ extension Player {
             precondition(now?.id == songs[2].id && lucky.original == nil)
             print("Lucky modes, auto-advance, scoped draws, cancellation, favorites and durable queue restoration passed")
             precondition(chosenProvider == nil && music.task == nil && journal == nil)
-            let candidates = try! MusicRequest.prepare(.codex, index: catalog.byID, wall: [], state: prefs,
+            let candidates = try! MusicRequest.prepare(index: catalog.byID, wall: [], state: prefs,
                 listens: [], offline: [], request: "")
-            precondition(!candidates.prompt.contains(homeDir.path) && candidates.keys.count == 3)
+            let prompt = try! candidates.brief.prompt()
+            precondition(!prompt.contains(homeDir.path) && candidates.keys.count == 3)
             let reason = L("music.explore")
             let plan = try! MusicPlan.validated(Data("{\"picks\":[{\"id\":1,\"reason\":\"\(reason)\"},{\"id\":2,\"reason\":\"\(reason)\"}]}".utf8),
                                                 keys: candidates.keys)
@@ -239,7 +240,7 @@ extension Player {
             card.click()
             precondition(currentStation?.id == radio.id && now?.id == before && lucky.recommendations == nil)
             snap("station-detail", nil)
-            precondition(page.hits.contains { $0.tip == L("music.refreshStation") })
+            precondition(page.hits.contains { $0.tip == L("forYou.configure") })
             page.hits.first { $0.tip == L("artistEdit.playAll") }!.click()
             precondition(currentStation?.id == radio.id && now?.id == candidates.keys[0][0])
             precondition(activeStation?.id == radio.id && playing)
@@ -294,7 +295,7 @@ extension Player {
             listeningJournal().recent(20) { summary = $0 }
             await until { summary != nil }
             precondition(summary!.count == 2 && summary![0].end == .stopped && summary![1].end == .skipped)
-            print("Cached picks: preview redaction, offline reroll, journal and queue restore passed")
+            print("Cached picks: prompt redaction, offline reroll, journal and queue restore passed")
             // Render the README from bundled tracks and a simulated recommendation cache.
             let english = AppLanguage.current == .english
             let reasons = english
@@ -311,8 +312,8 @@ extension Player {
             page.hover = nil
             refreshRecommendations()
             await until { catalog.hasDailyPicks && catalog.picks?.choices.count == 3 && thumbnails.isEmpty }
-            snap("for-you", nil)
             precondition(music.task == nil && !playing)
+            await verifyBackgroundPicks(snap)
             music.cache = cache
             refreshRecommendations()
             await verifyMusicSharing()
