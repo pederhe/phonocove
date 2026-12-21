@@ -1,30 +1,30 @@
 # Changelog · 更新记录
 
-## Unreleased · 尚未发布
+## 3.3.0 — Native Playback and Personal Station Ideas
 
-- Compatible PCM automatically uses integer output at unity gain. Check PCM and DoP data on the Mac, keep adjacent CUE tracks continuous during resampling, and compare editions locally before choosing a favorite.
-- 兼容的 PCM 音源在满足条件时自动使用整数输出。新增 PCM 和 DoP 主机端样本校验、连续 CUE 重采样衔接和本地专辑版本推荐。
-
-- Larger messages above the playback bar let you play new picks or undo a metadata edit. Hover to keep a message visible. Errors stay in the upper right with a retry button for AI requests.
-- 播放栏上方的提示已加大，可直接播放新推荐或撤销资料编辑。鼠标悬停时暂停倒计时。错误提示在右上角保留，AI 选曲失败时可点「重试」。
-
-- Mixed playlists remember DoP confirmation for the current device. Switching back from PCM prompts again at 10% effective software gain (−20 dB) or below.
-- 混合播放列表会记住当前设备的直通确认。从 PCM 切回 DSD 直通时，软件增益（含响度调整）降至 10%（−20 dB）或以下才会再次提醒。
-
-- PhonoCove now opens to **For You** and restores your queue and position without starting playback.
-- 每次启动留声湾时默认显示「为你推荐」，恢复队列和播放进度，等待你手动播放。
-
-## 3.3.0 — Personal Station Ideas
-
+- PhonoCove automatically tries native integer PCM on compatible devices in exclusive mode with sample rate matching and unity gain. Check the signal path to see why playback fell back to floating point. Adjacent CUE tracks stay continuous during resampling.
+- Verify PCM and DoP samples on your Mac and see how many frames matched. Verification ends at the Mac output callback and does not cover the DAC.
+- Compare editions of an album locally. When measurements support a recommendation, PhonoCove suggests which edition to audition first. You choose whether to change your preferred edition.
 - Click **Random Idea** in **New station** to fill in a listening preference. Roll again or edit the text before creating the station. The dice work locally, even before the first AI update.
 - **Get AI Picks** and optional daily updates save up to six ideas based on your library and listening preferences. Generating ideas uses the same request as your picks.
 - **Get AI Picks**, **Create Station** and **Refresh with AI** now send requests directly to the selected service in the background. Keep listening while picks update. Cancelling or a failed request leaves your previous selection available.
+- Filter album categories by listening progress and combine groups of rules. With **Local Agent** permission, trusted MCP clients can also manage categories and request AI picks or personal stations through your selected service.
+- PhonoCove opens to **For You** and restores your queue and position without starting playback. Shuffle now carries over between albums in a station.
+- Larger messages above the playback bar let you play new picks or undo a metadata edit. Hover to keep a message visible. Errors stay in the upper right with a retry button for AI requests.
+- Mixed playlists remember DoP confirmation for the current device. Switching back from PCM prompts again at 10% effective software gain (−20 dB) or below.
 
 ### 简体中文
 
+- 在独占输出、跟随采样率且软件增益为 0 dB 时，留声湾会自动尝试以原采样率直出整数 PCM。音源或设备不兼容时会改用浮点 PCM，可在信号路径查看原因。重采样时，相邻的 CUE 分轨也能连续播放。
+- 可查看 PCM 和 DoP 的样本校验结果及已核对的帧数。校验到 Mac 输出回调为止，不含 DAC 内部。
+- 在「分析与版本对比」中，播放器根据本机测量结果建议先试听哪个版本。只有你点击「设为首选」才会更改首选版本。
 - 「新建电台」新增「随机灵感」。点骰子填入一条偏好，可以再换一条或编辑后创建。首次 AI 更新前也能使用本地灵感。
 - 「AI 选曲」和可选的自动更新会根据曲库和收听偏好生成最多 6 条灵感，保存在本机。生成灵感与选曲共用一次请求。
 - 点「AI 选曲」「创建电台」或「AI 更新电台」后，留声湾会在后台直接请求所选服务。结果就绪后自动刷新，不打断播放。取消或失败时仍可收听原来的推荐。
+- 自定义分类支持按专辑收听进度筛选和组合条件组。授权「本地 Agent」后，受信任的 MCP 客户端还可管理分类、通过你选择的服务选曲或创建电台。
+- 每次启动留声湾时默认显示「为你推荐」，恢复队列和播放进度，等待你手动播放。电台切换到下一张专辑时会保留随机播放设置。
+- 播放栏上方的提示已加大，可直接播放新推荐或撤销资料编辑。鼠标悬停时暂停倒计时。错误提示在右上角保留，AI 选曲失败时可点「重试」。
+- 混合播放列表会记住当前设备的直通确认。从 PCM 切回 DSD 直通时，软件增益（含响度调整）降至 10%（−20 dB）或以下才会再次提醒。
 
 ## 3.2.0 — For You and Personal Stations
 
