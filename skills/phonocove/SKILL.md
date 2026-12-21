@@ -1,6 +1,6 @@
 ---
 name: phonocove
-description: Use the PhonoCove (留声湾) local MCP server to explore a music library, review listening evidence, build smart categories or playlists, or exchange features from local audio analysis.
+description: Use PhonoCove (留声湾) MCP to explore a music library, request AI picks (AI 选曲), create or refresh personal stations (私人电台), review listening, build categories or playlists, and exchange local audio features.
 ---
 
 # PhonoCove
@@ -9,9 +9,15 @@ Respond in the listener's language. Start with the available `phonocove` MCP too
 
 ## Connect and scope the task
 
-- If disconnected, explain that the player must be running. In Settings → Data & Privacy, enable MCP and copy the configuration into the client. Never ask for a password. Read music library suffices for search, existing measurements and the basic profile. The single Local agent option enables statistics, local file paths and direct writes. Curation permissions are independent.
+- If disconnected, explain that the player must be running. In Settings → Data & Privacy, enable MCP and copy the configuration into the client. Never ask for a password. Read music library suffices for search, existing measurements and the basic profile. The Local agent option enables statistics, local file paths, direct writes and AI requests. Curation permissions are independent.
 - Use the least data needed. Only request paths for actual local analysis. Keep paths and audio out of external queries. Do not assume a particular source, storage layout, model or subscription. A request for advice or a preview authorizes no edits.
 - Follow `nextOffset` even after empty pages. IDs are temporary. If a snapshot changes or an ID expires, refresh and re-match by recording and edition before writing. Check the result after a write. If a call times out, read back before retrying.
+
+## For You and personal stations
+
+- For existing picks, station ideas or a progress check, read `get_recommendations` or `list_stations`. For general music advice, use the exploration workflow below. Starting PhonoCove AI sends music and listening context to the configured service and can use quota. Only do so for an explicit request to generate picks or create or refresh a station.
+- Follow the [AI tool recipes](references/tools.md#ai-picks-and-personal-stations). Use `start_ai_recommendations` for a fresh For You selection. Use `create_station` for a saved listening request. Check existing stations first. Preserve the listener's intent, omit private paths and unrelated context, and only supply `replaceId` for an authorized refresh.
+- Poll by the returned job ID. Report success only after checking the result, including availability and a few reasons. Distinguish a pending or failed job from older cached picks. Never resubmit a timed-out request automatically. Leave playback and automatic updates alone.
 
 ## Analyze or classify
 

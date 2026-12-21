@@ -4,7 +4,9 @@ import Foundation
 // acquire file locations or permission to change the library on upgrade.
 enum DiscoveryProtocol {
     typealias Object = MusicRPC.Object
-    static let writes: Set<String> = ["save_category", "save_playlist", "set_music_features"]
+    static let generation: Set<String> = ["start_ai_recommendations", "create_station"]
+    static let recommendations = generation.union(["get_recommendations", "list_stations"])
+    static let writes = generation.union(["save_category", "save_playlist", "set_music_features"])
     static let names = Set(tools.compactMap { $0["name"] as? String })
     static let tools: [Object] = {
         func object(_ fields: Object, _ required: [String] = []) -> Object {
@@ -17,7 +19,8 @@ enum DiscoveryProtocol {
         func choice(_ options: [String]) -> Object { ["type": "string", "enum": options] }
         func tool(_ name: String, _ description: String, _ fields: Object = [:], _ required: [String] = []) -> Object {
             ["name": name, "description": description, "inputSchema": object(fields, required),
-             "annotations": ["readOnlyHint": !writes.contains(name), "destructiveHint": writes.contains(name), "openWorldHint": false]]
+             "annotations": ["readOnlyHint": !writes.contains(name), "destructiveHint": writes.contains(name),
+                             "openWorldHint": generation.contains(name)]]
         }
         let flag: Object = ["type": "boolean"], number: Object = ["type": "number"]
         let integer: Object = ["type": "integer"]
@@ -51,7 +54,18 @@ enum DiscoveryProtocol {
         var save = category
         save["name"] = label
         save["id"] = id
+        let generationOptions = ["provider": choice(["codex", "agy", "claude"]), "scope": choice(["albums", "tracks"])]
+        var station = generationOptions
+        station["request"] = ["type": "string", "minLength": 1, "maxLength": 200]
+        station["anchorId"] = id
+        station["replaceId"] = id
         return [
+            tool("get_recommendations", "Read configured provider, busy flag, cached AI picks and latest agent job. Pass jobId to poll that job and read its result. Never starts AI.", ["jobId": id]),
+            tool("start_ai_recommendations", "Start new For You picks using the configured provider. Sends music and listening context, may consume quota and replaces cached picks on success. Only on explicit request. Defaults to albums. Poll get_recommendations.",
+                 generationOptions, ["provider"]),
+            tool("list_stations", "List saved personal stations and local ideas, or pass id for one station's cached picks. Never starts AI.", ["id": id]),
+            tool("create_station", "Start a personal station using the configured provider. Sends request, music and listening context and may consume quota. Only on explicit request. Defaults to albums. Optional anchorId is a current track ID. Only refresh an existing request with its replaceId. Poll get_recommendations.",
+                 station, ["provider", "request"]),
             tool("get_library_stats", "Counts of indexed songs, album families, editions and artists. Includes snapshot time."),
             tool("get_artist_details", "Exact artist credit or alias. Returns matching indexed tracks.", ["artist": text, "offset": offset], ["artist"]),
             tool("get_track_files", "Local paths, offsets and duration for current track IDs. Never upload files.", ["ids": ids], ["ids"]),
@@ -95,7 +109,7 @@ enum DiscoveryProtocol {
         case "string":
             guard let text = value as? String, !text.utf8.contains(0) else { return false }
             if let options = schema["enum"] as? [String] { return options.contains(text) }
-            return text.count <= (schema["maxLength"] as? Int ?? 0)
+            return text.count >= (schema["minLength"] as? Int ?? 0) && text.count <= (schema["maxLength"] as? Int ?? 0)
         case "number", "integer", "boolean":
             guard let n = value as? NSNumber else { return false }
             let boolean = CFGetTypeID(n) == CFBooleanGetTypeID()

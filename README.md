@@ -32,7 +32,7 @@ Enable MCP in **Settings → Data & Privacy**. Choose any combination of library
 
 > Review my last exploration playlist. Which albums did I come back to? Take me into a different genre next.
 
-Copy the [phonocove skill folder](skills/phonocove) to your client's skills directory and connect MCP. The optional **Local agent** setting allows access to audio file paths and play statistics, plus direct saves of features, dynamic categories and playlists.
+Copy the [phonocove skill folder](skills/phonocove) to your client's skills directory and connect MCP. The optional **Local agent** setting allows access to audio file paths and play statistics, plus direct saves of features, dynamic categories and playlists. Try “Get fresh AI album picks in PhonoCove” or “Create a piano trio station for rainy evenings.” Generation uses the selected AI service and may consume quota. Reading saved results stays local.
 
 [Published macOS releases](https://github.com/pederhe/phonocove/releases/latest) · [What's new](CHANGELOG.md) · [Performance measurements](docs/Listening-Roadmap.zh-CN.md)
 

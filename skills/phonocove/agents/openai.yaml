@@ -1,4 +1,4 @@
 interface:
   display_name: "PhonoCove · 留声湾"
-  short_description: "Explore music and build smart categories in PhonoCove"
-  default_prompt: "Use $phonocove to review my last exploration playlist and suggest unfamiliar albums from my library."
+  short_description: "Explore music, request AI picks and create personal stations"
+  default_prompt: "Use $phonocove to show my current AI picks and suggest a station idea based on my library."

@@ -138,6 +138,29 @@ for mask in 0..<16 {
 }
 let oldAccess = try JSONDecoder().decode(MCPPermissions.self, from: Data(#"{"music":true,"metadata":false,"proposals":false}"#.utf8))
 precondition(!oldAccess.agent && !oldAccess.allows("get_track_files") && !oldAccess.allows("save_playlist"))
+for tool in DiscoveryProtocol.tools {
+    let name = tool["name"] as! String
+    guard DiscoveryProtocol.recommendations.contains(name) else { continue }
+    let annotations = tool["annotations"] as! [String: Bool]
+    let sendsToProvider = name == "create_station" || name == "start_ai_recommendations"
+    precondition(!oldAccess.allows(name))
+    precondition(annotations["openWorldHint"] == sendsToProvider && annotations["readOnlyHint"] == !sendsToProvider)
+    precondition(annotations["destructiveHint"] == sendsToProvider)
+}
+for (tool, args) in [
+    ("start_ai_recommendations", #"{}"#),
+    ("start_ai_recommendations", #"{"provider":"unknown"}"#),
+    ("start_ai_recommendations", #"{"provider":"agy","scope":"window"}"#),
+    ("start_ai_recommendations", #"{"provider":"codex","command":"foo"}"#),
+    ("create_station", #"{"request":"Jazz"}"#),
+    ("create_station", #"{"provider":"claude","request":""}"#),
+    ("create_station", "{\"provider\":\"codex\",\"request\":\"\(String(repeating: "乐", count: 201))\"}"),
+    ("get_recommendations", #"{"refresh":true}"#),
+    ("list_stations", #"{"create":true}"#)
+] {
+    let req = MusicRPC.Request(Data("{\"name\":\"\(tool)\",\"arguments\":\(args)}".utf8))!
+    precondition(!DiscoveryProtocol.accepts(req), args)
+}
 for (args, ok) in [(#"{"offset":-1}"#, false), (#"{"offset":true}"#, false), (#"{"offset":2}"#, true)] {
     let req = MusicRPC.Request(Data("{\"name\":\"list_categories\",\"arguments\":\(args)}".utf8))!
     precondition(DiscoveryProtocol.accepts(req) == ok, args)
@@ -148,7 +171,7 @@ let recipes = try String(contentsOfFile: "skills/phonocove/references/tools.md",
 let samples = recipes.components(separatedBy: "```json\n").dropFirst().map {
     String($0.components(separatedBy: "\n```")[0])
 }
-let sampleNames = ["set_music_features", "preview_category"]
+let sampleNames = ["start_ai_recommendations", "create_station", "set_music_features", "preview_category"]
 precondition(samples.count == sampleNames.count)
 for (name, sample) in zip(sampleNames, samples) {
     let req = MusicRPC.Request(Data("{\"name\":\"\(name)\",\"arguments\":\(sample)}".utf8))!

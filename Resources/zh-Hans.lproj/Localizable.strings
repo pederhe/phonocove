@@ -1224,8 +1224,8 @@
 "category.preview" = "预览";
 "category.matches" = "%@ · %@";
 "category.badRule" = "请检查筛选条件";
-"sharing.agent" = "本地 Agent · 路径、统计与写入";
-"sharing.agentHint" = "可读取曲库、本机音频路径和收听统计，直接保存分类、歌单和分析结果。";
+"sharing.agent" = "本地 Agent · 路径、统计、写入与 AI 选曲";
+"sharing.agentHint" = "可读取曲库、音频路径和收听统计，保存分类、歌单和分析结果。可调用已选 AI 服务推荐音乐、创建或更新电台，会发送偏好与曲库摘要，可能消耗额度。";
 "features.title" = "音乐特征";
 "features.hint" = "同一栏用分号分隔多个选项，符合其中一项即可。已填写的各栏都要匹配。缺少所需特征的歌曲不会入选。";
 "features.speed" = "速度 (BPM)";

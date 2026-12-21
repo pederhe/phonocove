@@ -32,7 +32,7 @@
 
 > 复盘上期探索歌单，找出反复听的专辑，再挑一些不同流派的作品。
 
-将 [phonocove 技能目录](skills/phonocove) 复制到客户端的技能目录，配置 MCP，按需勾选「本地 Agent」。它允许客户端读取音频路径和播放统计，直接保存音乐特征、动态分类和歌单。[开发目标与验收](docs/Discovery-Goals.zh-CN.md)
+将 [phonocove 技能目录](skills/phonocove) 复制到客户端的技能目录，配置 MCP，按需勾选「本地 Agent」。它允许客户端读取音频路径和播放统计，直接保存音乐特征、动态分类和歌单。你也可以说「用留声湾 AI 重新选一批专辑」或「创建一个适合雨天的钢琴三重奏电台」。生成请求会调用留声湾已选的 AI 服务，可能消耗额度。查看已有结果不调用 AI。[开发目标与验收](docs/Discovery-Goals.zh-CN.md)
 
 [已发布的 macOS 版本](https://github.com/pederhe/phonocove/releases/latest) · [更新记录](CHANGELOG.md) · [性能实测](docs/Listening-Roadmap.zh-CN.md)
 

@@ -1224,8 +1224,8 @@
 "category.preview" = "Preview";
 "category.matches" = "%@ · %@";
 "category.badRule" = "Check conditions";
-"sharing.agent" = "Local agent · paths, stats and edits";
-"sharing.agentHint" = "Read the library, local file paths and listening stats. Save categories, playlists and analysis directly.";
+"sharing.agent" = "Local agent · paths, stats, edits and AI picks";
+"sharing.agentHint" = "Read the library, audio paths and listening stats. Save categories, playlists and analysis. AI picks and station requests send preferences and library summaries to the selected provider and may use quota.";
 "features.title" = "Music Features";
 "features.hint" = "Use a semicolon between alternatives. Each field you fill in must match. Missing features do not match.";
 "features.speed" = "Tempo (BPM)";

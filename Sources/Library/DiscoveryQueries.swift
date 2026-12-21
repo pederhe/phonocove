@@ -21,7 +21,11 @@ struct DiscoveryQuery {
     let offline: Set<String>
     var now = Date().timeIntervalSince1970
 
-    enum Failure: Error { case invalid, stale, conflict }
+    enum Failure: String, Error {
+        case invalid = "invalid_arguments", stale = "stale_id", conflict
+        case providerRequired = "provider_required", providerChanged = "provider_changed"
+        case busy, loading, empty = "empty_library", limit = "station_limit", unknownJob = "unknown_job"
+    }
     static func object<T: Encodable>(_ value: T) throws -> Object {
         let result = try JSONSerialization.jsonObject(with: JSONEncoder().encode(value))
         guard let object = result as? Object else { throw Failure.invalid }
@@ -62,8 +66,7 @@ struct DiscoveryQuery {
 
     static func response(_ work: () throws -> Object) -> Data? {
         do { return try JSONSerialization.data(withJSONObject: work()) }
-        catch Failure.stale { return Data(#"{"error":"stale_id"}"#.utf8) }
-        catch Failure.conflict { return Data(#"{"error":"conflict"}"#.utf8) }
+        catch let error as Failure { return try? JSONSerialization.data(withJSONObject: ["error": error.rawValue]) }
         catch { return Data(#"{"error":"invalid_arguments"}"#.utf8) }
     }
 
@@ -293,6 +296,10 @@ struct DiscoveryQuery {
 
 extension Player {
     func discoveryWork(_ request: MusicRPC.Request) -> () -> Data? {
+        if DiscoveryProtocol.recommendations.contains(request.name) {
+            let reply = DiscoveryQuery.response { try recommendationQuery(request) }
+            return { reply }
+        }
         let index = catalog.byID
         if DiscoveryProtocol.writes.contains(request.name) {
             let reply = DiscoveryQuery.response {

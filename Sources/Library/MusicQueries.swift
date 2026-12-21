@@ -76,6 +76,10 @@ extension Player {
 
     // The player checks the current switch and permissions on every request.
     private func syncSharing() {
+        if !mcp.selection.enabled || !mcp.selection.permissions.agent,
+           let job = music.task, job === music.lastAgentJob {
+            cancelMusicJob()
+        }
         if !mcp.selection.active {
             musicBridge?.stop()
             musicBridge = nil

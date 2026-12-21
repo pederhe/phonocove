@@ -353,6 +353,7 @@ extension Player {
         precondition(prefs.lists.last?.ids == [catalog.byID.entries[0].id])
         prefs.lists = original
         save()
+        await verifyAgentRecommendations(session, id: id)
         precondition(saveSharing(enabled))
         let revoked = await Task.detached { MusicBridge.query(session, create) }.value
         precondition(revoked == accessDenied && prefs.lists.count == original.count)

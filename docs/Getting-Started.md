@@ -84,11 +84,17 @@ Enable automatic updates for Codex or agy in **Recommendation Settings** to refr
 Open **Settings → Data & Privacy** or **For You → MCP sharing**. Turn on **Enable MCP** and select permissions. Apps running under your Mac account share these permissions. Leaving all permissions unchecked blocks access.
 
 - **Read music library** allows searches, existing audio measurements and inferred artist and genre preferences. Each search inspects up to 1,024 tracks and returns up to 20 matches. Follow `nextOffset` even if a page is empty.
-- **Local agent** includes library search, audio paths, play statistics, ratings, categories and playlists. It can save features, categories and playlists directly. Only enable this with trusted local clients. Copy the entire [phonocove skill](../skills/phonocove/SKILL.md) folder to the client's skills directory. See [tool recipes](../skills/phonocove/references/tools.md).
+- **Local agent** includes library search, audio paths, play statistics, ratings, categories and playlists. It can save features, categories and playlists directly, request AI picks and create or refresh personal stations. Only enable this with trusted local clients. Copy the entire [phonocove skill](../skills/phonocove/SKILL.md) folder to the client's skills directory. See [tool recipes](../skills/phonocove/references/tools.md).
 - **Read track metadata and curation rules** allows queries about editions, tags, metadata issues and curation instructions.
 - **Submit curation suggestions** allows validation and submission for your review. Select metadata access as well to let clients find target IDs and read pending suggestions.
 
 Choose **Copy MCP Config** and paste the command and arguments into your local client once. MCP requires no password. Quitting ends the session. Reopening PhonoCove restores sharing automatically. Switching MCP off keeps your choices. Resuming or changing permissions requires no client changes. Curation requires an open Curation Center and a completed library check. See the [privacy notes](../PRIVACY.md).
+
+### Ask an agent for AI picks and personal stations
+
+- “Show my last AI picks in PhonoCove” and “List my stations and ideas” read local results. The agent can show reasons and current availability.
+- “Get fresh AI album picks” or “Create a piano trio station for rainy evenings” sends a library sample, listening summary, preferences and any station request to your selected service and may consume quota. Sampling covers whole albums across the library by default. You can ask for individual tracks. Playback, the queue and your current view stay in place.
+- One job runs at a time. The agent can check progress by job ID. Results appear in For You. Cancellation or failure preserves the previous selection. You can save eight stations. Ask explicitly to refresh an existing one. Disabling MCP or revoking Local agent cancels an active agent request. Data already sent cannot be recalled.
 
 ## Browse categories and folders
 

@@ -37,7 +37,7 @@ Keep file access, user interface work, string lookup and network I/O outside rea
 
 See the [performance milestones](Listening-Roadmap.zh-CN.md) for the optional listening journal and music recommendations. The offline recommendation suite uses substitute processes and synthetic data. It checks all combinations of MCP permissions and validates the [local agent examples](../skills/phonocove/references/tools.md) against the advertised tool schemas. It does not sign in or send a prompt to a model. The off-screen suite uses a temporary directory and private pasteboard to check the fixed MCP command, live reconnection, session file permissions, local queries, pause and permission changes.
 
-The separate Local agent setting grants access to paths, listening data, playlist and category saves, and analysis exchange. The [discovery fixtures](../Tests/Bench/DiscoveryTests.swift) use synthetic feature values and a temporary registry.
+The Local agent setting grants access to paths, listening data, playlist and category saves, analysis exchange, AI picks and stations. The [discovery fixtures](../Tests/Bench/DiscoveryTests.swift) use synthetic feature values and a temporary registry. The [recommendation tests](../Tests/Bench/RecommendationAgentTests.swift) run against the local bridge with a simulated provider. They cover polling, station creation and refresh, failure, revocation and queue preservation.
 
 [Curation Center](Curation.md) has independent read and proposal scopes. The off-screen tests use disposable music tags to verify local IPC capabilities, field locks, incremental diagnostics, preview, atomic apply and persistent undo. They also measure a simulated 50,000-track library. Use the results for comparisons on the same Mac.
 

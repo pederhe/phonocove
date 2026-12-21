@@ -65,6 +65,7 @@ text Sources/Library/DiscoveryRules.swift
 text Sources/Library/Library.swift
 text Sources/Library/MusicQueries.swift
 text Sources/Library/NAS.swift
+text Sources/Library/RecommendationQueries.swift
 text Sources/Library/RecordStore.swift
 text Sources/Library/Relink.swift
 text Sources/Library/SearchIndex.swift
@@ -108,6 +109,7 @@ text Tests/Bench/DiscoveryTests.swift
 text Tests/Bench/LuckyTests.swift
 text Tests/Bench/MusicTests.swift
 text Tests/Bench/PerformanceTest.swift
+text Tests/Bench/RecommendationAgentTests.swift
 text Tests/Bench/Tests.swift
 text Tests/Bench/UpgradeTests.swift
 text Tests/Bench/artists.py
