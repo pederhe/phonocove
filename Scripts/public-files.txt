@@ -49,6 +49,7 @@ text Sources/Audio/Extra.swift
 text Sources/Audio/Meter.c
 text Sources/Audio/OutputPath.swift
 text Sources/Audio/ProAudio.swift
+text Sources/Audio/VULevels.swift
 text Sources/Library/Albums.swift
 text Sources/Library/Analysis.swift
 text Sources/Library/ArtistIndex.swift
@@ -98,6 +99,7 @@ text Sources/UI/Outputs.swift
 text Sources/UI/RecommendationsView.swift
 text Sources/UI/SettingsWindow.swift
 text Sources/UI/Transport.swift
+text Sources/UI/VUPlayer.swift
 text Sources/UI/Volume.swift
 text Tests/Albums/main.swift
 exec Tests/Albums/run.sh
@@ -115,6 +117,7 @@ text Tests/Bench/PerformanceTest.swift
 text Tests/Bench/RecommendationAgentTests.swift
 text Tests/Bench/Tests.swift
 text Tests/Bench/UpgradeTests.swift
+text Tests/Bench/VUTests.swift
 text Tests/Bench/artists.py
 text Tests/Bench/index.py
 exec Tests/Bench/run.sh

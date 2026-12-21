@@ -39,6 +39,7 @@ for lang in en zh-Hans; do
     PHONOCOVE_HOME="$tmp/fidelity-$lang" PHONOCOVE_TEST="$tmp/screenshots/$lang" PHONOCOVE_EXPECT_LANGUAGE="$lang" CHECK_FIDELITY="$tmp/fixtures" "$app" -AppleLanguages "($lang)"
     PHONOCOVE_HOME="$tmp/import-$lang" PHONOCOVE_TEST="$tmp/screenshots/$lang" PHONOCOVE_EXPECT_LANGUAGE="$lang" CHECK_IMPORT_TIP=1 "$app" -AppleLanguages "($lang)"
     PHONOCOVE_HOME="$tmp/settings-$lang" PHONOCOVE_TEST="$tmp/screenshots/$lang" PHONOCOVE_EXPECT_LANGUAGE="$lang" CHECK_SETTINGS=1 "$app" -AppleLanguages "($lang)"
+    PHONOCOVE_HOME="$tmp/vu-$lang" PHONOCOVE_TEST="$tmp/screenshots/$lang" PHONOCOVE_EXPECT_LANGUAGE="$lang" CHECK_VU=1 "$app" -AppleLanguages "($lang)"
     PHONOCOVE_HOME="$tmp/lucky-$lang" PHONOCOVE_TEST="$tmp/screenshots/$lang" PHONOCOVE_EXPECT_LANGUAGE="$lang" CHECK_LUCKY=1 "$app" -AppleLanguages "($lang)"
     PHONOCOVE_HOME="$tmp/categories-$lang" PHONOCOVE_TEST="$tmp/screenshots/$lang" PHONOCOVE_EXPECT_LANGUAGE="$lang" CHECK_CATEGORIES=1 "$app" -AppleLanguages "($lang)"
     PHONOCOVE_HOME="$tmp/dop-$lang" PHONOCOVE_TEST="$tmp/screenshots/$lang" PHONOCOVE_EXPECT_LANGUAGE="$lang" DOP_UI=1 "$app" -AppleLanguages "($lang)"

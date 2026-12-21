@@ -3,7 +3,48 @@ import Foundation
 // Swift -O can turn a failed precondition into a trap without a message.
 // Keep completed sections visible when stdout is piped to the CI log.
 setbuf(stdout, nil)
-var scenario = "device enumeration"
+var scenario = "VU meter"
+
+func checkVU() {
+    for integer in [false, true] {
+        let block = SampleBlock(direct: false, integer: integer, capacity: 480)
+        let levels = VULevels(rate: 48000, capacity: 48000)
+        block.scale = 0.1
+        for frame in 0..<480 {
+            let x = 0.125 * sin(2 * .pi * Double(frame) / 48)
+            for c in 0...1 {
+                let v = c == 0 ? x : 0
+                block.pcm?[frame*2+c] = Float(v)
+                block.integers?[frame*2+c] = Int32(v * 2147483648)
+            }
+        }
+        for _ in 0..<100 { levels.append(block, count: 480) }
+        expect(levels.level(played: 0) == .zero, "prefetch must not move needles")
+        let settled = levels.level(played: 14400)
+        expect(abs(settled.x - 0.125) < 0.004 && settled.y == 0, "300 ms response and independent channels")
+        let held = levels.level(played: 48000)
+        for i in 0..<480 { block.pcm?[i*2] = 0; block.integers?[i*2] = 0 }
+        for _ in 0..<100 { levels.append(block, count: 480) }
+        expect(levels.level(played: 48000) == held, "next track must not affect earlier output")
+        expect(abs(levels.level(played: 96000).x) < 0.00001, "return to rest")
+        expect(levels.level(played: 14400) == .zero, "stale window after wrap")
+    }
+    for rate in [176400, 352800, 705600] {
+        let levels = VULevels(rate: Double(rate), capacity: rate)
+        let block = SampleBlock(direct: true, capacity: 1001)
+        for i in 0..<1001 {
+            block.words![2*i] = 0x6969
+            block.words![2*i+1] = 0x696b
+        }
+        for _ in 0..<(rate / 1001) { levels.append(block, count: 1001) }
+        let p = levels.level(played: UInt64(rate * 4 / 5))
+        expect(p.x == 0 && abs(p.y - .pi / 8) < 0.002, "DoP density and idle pattern at \(rate), got \(p)")
+        expect(block.words![0] == 0x6969 && block.words![1] == 0x696b, "DSD data changed")
+    }
+    print("VU passed: stereo, prefetch, decay, integer PCM and DSD64/128/256")
+}
+checkVU()
+scenario = "device enumeration"
 
 func fail(_ message: String, file: StaticString = #filePath, line: UInt = #line) -> Never {
     let report = "\(file):\(line): error: DoPPlayback [\(scenario)] \(message)\n\(fakeStats())\n"
@@ -97,6 +138,10 @@ func checkDirect(_ track: Track, offset: Int, expected: Int, device: OutputDevic
     engine.play(track, from: Double(offset) / carrier, uid: device.uid, exclusive: true, match: false, dop: true,
         onStart: { name, rate, exclusive in
             expect(Thread.isMainThread, "onStart ran off the main thread")
+            if expected > Int(carrier / 10) {
+                let level = engine.vuLevel
+                expect(level.x > 0 && level.y > 0, "engine should expose both rendered DoP channels")
+            }
             expect(name == device.name && rate == carrier && exclusive,
                    "Unexpected start on \(name) at \(rate) Hz exclusive=\(exclusive)")
             events.append("start")
@@ -107,6 +152,7 @@ func checkDirect(_ track: Track, offset: Int, expected: Int, device: OutputDevic
         })
     waitUntil("direct completion") { events.last == "end" }
     expect(events == ["start", "end"], "Unexpected event order \(events)")
+    expect(engine.vuLevel == .zero, "completed output must release the meter")
     let end = Double(offset + expected) / carrier
     expect(abs(engine.position - end) < 1e-8, "Expected position \(end), got \(engine.position)")
     let stats = finish()

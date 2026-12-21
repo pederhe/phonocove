@@ -343,6 +343,18 @@
             }
             precondition(section == recommendationsSection && currentStation == nil)
             precondition(demoRoot == homeDir.appendingPathComponent("留声湾试听", isDirectory: true))
+            if env["CHECK_VU"] != nil {
+                demo()
+                wait({
+                    let songs = self.catalog.byID.entries
+                    return songs.count == 3 && !self.library.scanning && songs.allSatisfy { self.art($0) != nil }
+                }) {
+                    self.feedback.dismiss()
+                    self.checkVUPlayer(snap)
+                    NSApp.terminate(nil)
+                }
+                return true
+            }
             if env["CHECK_IMPORT_TIP"] != nil {
                 let defaults = UserDefaults.standard, key = Self.curationOfferKey
                 let old = defaults.object(forKey: key)

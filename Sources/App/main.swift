@@ -36,7 +36,7 @@ extension Player {
         window.contentView = root
         window.center()
         window.delegate = self
-        for v in [rail, scroll, tree, bar, search, timeView, activity, feedback, issue] as [NSView] { root.addSubview(v) }
+        for v in [rail, scroll, tree, bar, search, vuPanel, timeView, activity, feedback, issue] as [NSView] { root.addSubview(v) }
         root.dragWindow = true
         bar.dragWindow = true
         timeView.wantsLayer = true
@@ -392,6 +392,7 @@ extension Player {
         layout()
     }
     func windowDidResize(_ notification: Notification) { layout() }
+    func windowDidChangeOcclusionState(_ notification: Notification) { updateVU() }
     func windowDidBecomeKey(_ notification: Notification) { presentCurationOffer() }
     func windowDidBecomeMain(_ notification: Notification) { updateSidebarState() }
     func windowDidResignMain(_ notification: Notification) { updateSidebarState() }
@@ -401,7 +402,10 @@ extension Player {
         root.needsDisplay = true
     }
     func redraw() {
-        if window != nil { positionTime() }
+        if window != nil {
+            updateVU()
+            positionTime()
+        }
         refreshVolumePopover()
         for v in [root, side, page, folders, bar, timeView] { v.needsDisplay = true }
     }

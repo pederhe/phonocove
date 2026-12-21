@@ -928,6 +928,13 @@
 /* transport */
 "transport.adjustVolumeOnYourAmp" = "Adjust volume on your amp.";
 "transport.audioOutputAndSignalPath" = "Audio Output and Signal Path";
+"transport.vu.cover" = "Cover";
+"transport.vu.meters" = "VU";
+"transport.vu.showCover" = "Show album cover";
+"transport.vu.showMeters" = "Show VU meters";
+"transport.vu.amber" = "Warm amber";
+"transport.vu.blue" = "Deep blue";
+"transport.vu.sensitivity" = "Meter sensitivity · Does not change volume";
 "transport.backToLibrary" = "Back to Library";
 "transport.bitPerfect" = "Bit-perfect · ";
 "transport.bitPerfectStandby" = "Bit-perfect standby";

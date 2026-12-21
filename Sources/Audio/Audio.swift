@@ -141,6 +141,10 @@ final class AudioEngine {
     fileprivate var active: PlaySession?
     fileprivate var lastPosition: Double = 0
     var live: LiveAudio? { active?.live }
+    var vuLevel: VULevels.Pair {
+        guard let session = active, let levels = session.levels else { return .zero }
+        return levels.level(played: tyPlayed(session.output))
+    }
     // Only the two visible output panels request a refresh. Serialize HAL
     // reads with teardown and never carry a result across playback sessions.
     func refreshOutput(_ completion: @escaping () -> Void) {
@@ -245,6 +249,7 @@ private final class PlaySession {
     private var origin: UInt64 = 0
     private var offset: Double
     private var clockRate: Double = 0
+    private(set) var levels: VULevels?
     private var network: Bool
     private var targetSeconds = 0.0
     private var retrying = false
@@ -582,6 +587,8 @@ private final class PlaySession {
     }
     private func produce(_ first: Track, rate: Double, firstFeed: Feed? = nil) {
         let capacity = Int(tySpace(output))
+        let meter = VULevels(rate: rate, capacity: capacity)
+        DispatchQueue.main.async { [weak self] in self?.levels = meter }
         let block = SampleBlock(direct: direct, integer: options.integer, capacity: min(capacity / 2, max(16384, Int(rate * 0.40))))
         var track = first
         var started = false
@@ -614,7 +621,7 @@ private final class PlaySession {
                     if staged == 0 { break }
                     drain(to: boundary, rate: rate, leaving: min(0.18, Double(capacity / 2) / rate))
                     guard authorize(track, at: boundary) else { break }
-                    try block.submit(to: output, count: staged)
+                    try block.submit(to: output, meter: meter, count: staged)
                 }
                 while !producerStopped && stream.remaining > 0 {
                     let buffered = tySubmitted(output) - tyPlayed(output)
@@ -639,7 +646,7 @@ private final class PlaySession {
                         }
                     }
                     if count == 0 { break }
-                    try block.submit(to: output, count: count)
+                    try block.submit(to: output, meter: meter, count: count)
                     if !started && tySubmitted(output) >= prefill {
                         guard begin() else { return }
                         started = true
@@ -702,8 +709,10 @@ final class SampleBlock {
         pcm = direct || integer ? nil : .allocate(capacity: 2 * capacity)
     }
     deinit { words?.deallocate(); pcm?.deallocate(); integers?.deallocate() }
-    func submit(to output: OpaquePointer, count: Int) throws {
+    func submit(to output: OpaquePointer, meter: VULevels, count: Int) throws {
         guard count > 0, count <= tySpace(output) else { throw PlaybackFailure(L("audio.audioBufferError")) }
+        // Observe the unmodified source before level matching or player volume.
+        meter.append(self, count: count)
         if let words {
             guard tyWriteDoP(output, words, UInt32(count)) == UInt32(count)
             else { throw PlaybackFailure(L("audio.dsdPassthroughStoppedBecauseOfMissing")) }

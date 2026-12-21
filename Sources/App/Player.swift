@@ -29,6 +29,7 @@ struct Settings: Codable {
     var categoryOptions: CategoryOptions?
     var luckyMode: String?
     var keepListens: Bool?
+    var vuMode: Bool?, vuBlue: Bool?, vuReference: Int?
     var musicProvider: String?
     var updateDaily: Bool?
     var musicCacheSaved: Bool?
@@ -198,6 +199,7 @@ final class Player: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearchF
     var query = "", debounce: DispatchWorkItem?, version = 0, thumbnails = Set<String>(), missing = Set<String>()
     var timer: Timer?, ticks = 0, saveJob: DispatchWorkItem?, filterJob: DispatchWorkItem?
     var full = false, mini = false, sidebar = true, normalFrame = R.zero, albumScroll = P.zero
+    let vuPanel = VUPanel()
     lazy var feedback = PlayerNotice(self)
     lazy var issue = PlayerNotice(self)
     lazy var activity = PlayerNotice(self)

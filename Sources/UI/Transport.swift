@@ -13,7 +13,14 @@ extension Player {
             let size: CGFloat = i == 2 ? (large ? 34 : 19) : secondary ? (large ? 19 : 12) : (large ? 23 : 15)
             let opacity: CGFloat = idle ? (secondary ? 0.38 : 0.55) : (secondary ? 0.72 : 1)
             let tint = chosen ? active : fg.withAlphaComponent(opacity)
-            c.button(symbol, R(x: p - w / 2, y: center - w / 2, width: w, height: w), size, tint, tip, click)
+            let rect = R(x: p - w / 2, y: center - w / 2, width: w, height: w)
+            if large && showingVU && i == 2 {
+                box(rect, w / 2, c.hover == c.hits.count ? .white : rgb(0xF6F4EE))
+                icon(symbol, rect.offsetBy(dx: playing ? 0 : 1, dy: 0), 23, rgb(0x18191A))
+                c.tap(rect, tip, click)
+            } else {
+                c.button(symbol, rect, size, tint, tip, click)
+            }
             if chosen { box(R(x: p - 2, y: center + w / 2 - 1, width: 4, height: 4), 2, tint) }
         }
         b(0, "shuffle", L("transport.shuffle"), prefs.shuffle) {
@@ -70,7 +77,9 @@ extension Player {
     func positionTime() {
         timeView.isHidden = now == nil
         guard now != nil else { return }
-        if full && !mini {
+        if showingVU {
+            timeView.frame = vuLayout.seek
+        } else if full && !mini {
             let w = root.bounds.width
             let h = root.bounds.height
             let size = floor(min(w * 0.391, h - 235, 635))
@@ -86,7 +95,12 @@ extension Player {
     func drawTime(_ c: Surface) {
         guard let t = now else { return }
         let w = c.bounds.width
-        if full && !mini {
+        if showingVU {
+            let slot: CGFloat = t.duration >= 3600 ? 72 : 48
+            label(clock(elapsed), R(x: 0, y: 0, width: slot, height: 26), 13, dimVU, .medium, .left, true)
+            label(clock(t.duration), R(x: w - slot, y: 0, width: slot, height: 26), 13, dimVU, .medium, .right, true)
+            scrub(c, t, R(x: slot, y: 0, width: w - 2 * slot, height: 26), tintVU)
+        } else if full && !mini {
             let dim = Color.white.withAlphaComponent(0.75)
             scrub(c, t, R(x: 4, y: 0, width: w - 8, height: 24), .white)
             label(clock(elapsed), R(x: 0, y: 22, width: 112, height: 25), 13, dim, .medium, .left, true)
@@ -233,7 +247,12 @@ extension Player {
     func listening(_ c: Surface, _ t: Track) {
         let w = c.bounds.width
         let h = c.bounds.height
-        grad(c.bounds, palette(t), 77)
+        if showingVU {
+            grad(c.bounds, [prefs.vuBlue == true ? rgb(0x1D303A) : rgb(0x382921), rgb(0x19191B), rgb(0x101113)], 80)
+        } else {
+            grad(c.bounds, palette(t), 77)
+        }
+        listeningMode(c)
         let white = Color.white
         let dim = white.withAlphaComponent(0.75)
         c.button("chevron.down", R(x: 100, y: 16, width: 33, height: 31), 15, white, L("transport.backToLibrary")) { self.back() }
@@ -243,6 +262,11 @@ extension Player {
             self.toggleMini()
         }
         c.button("list.bullet", R(x: w - 95, y: 15, width: 45, height: 33), 16, white, L("player.playQueue")) { self.showQueue() }
+        if showingVU {
+            drawVUPlayer(c, t)
+            listeningFooter(c, x: vuLayout.panel.minX)
+            return
+        }
         let size = floor(min(w * 0.391, h - 235, 635))
         let x = round((w - size * 2) / 3)
         let y = round((h - size) / 2) - 27
@@ -288,9 +312,22 @@ extension Player {
         }
         label(format, R(x: tx, y: bottom + 60, width: size, height: 28), 14, dim)
         c.tap(R(x: tx, y: bottom, width: size, height: 95), L("transport.configureOutput")) { self.outputs() }
-        let fy = h - 77
+        listeningFooter(c, x: x)
+    }
+
+    private func listeningFooter(_ c: Surface, x: CGFloat) {
+        let w = c.bounds.width
+        let fy = c.bounds.height - 77
+        let white = Color.white
+        let dim = white.withAlphaComponent(0.75)
         box(R(x: x, y: fy, width: w - 2 * x, height: 1), 0, white.withAlphaComponent(0.20))
-        drawNASNotice(c, R(x: x - 6, y: fy + 17, width: w * 0.36 - x, height: 33), listening: true)
+        let centerWidth = (showingVU ? w - 2 * x : w) * 0.32
+        let leftWidth = (w - centerWidth) / 2 - x
+        if showingVU && nasNotice == nil {
+            vuSensitivity(c, R(x: x, y: fy + 17, width: leftWidth, height: 33))
+        } else {
+            drawNASNotice(c, R(x: x - 6, y: fy + 17, width: leftWidth, height: 33), listening: true)
+        }
         var up = queueNext()
         if up == nil, playing, let plan = lucky.recommendations {
             let index = lucky.recommendationIndex + 1
@@ -303,7 +340,7 @@ extension Player {
             up.map { L("transport.upNext") + $0.title } ?? (lucky.original != nil && lucky.recommendations == nil && lucky.problem == nil
                 ? L("transport.upNext") + (luckyMode == .songs ? L("lucky.nextSong") : L("lucky.reroll"))
                 : L("transport.endOfQueue")),
-            R(x: w * 0.36, y: fy + 17, width: w * 0.32, height: 33), 14, dim, .medium, .center)
+            R(x: (w - centerWidth) / 2, y: fy + 17, width: centerWidth, height: 33), 14, dim, .medium, .center)
         if volumeLocked {
             label(L("transport.adjustVolumeOnYourAmp"), R(x: w - x - 156, y: fy + 17, width: 117, height: 33), 13, dim, .medium, .right)
         }

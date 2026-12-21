@@ -16,7 +16,7 @@ for rate, width in [(44100,2),(96000,3)]:
 PYTHON
 afconvert -f flac -d flac "$testdir/44100.wav" "$testdir/44100.flac"
 clang -O3 -std=gnu11 -c Sources/Audio/Audio.c -o "$testdir/audio.o"
-swiftc -D PHONOCOVE_CLI Sources/App/Localization.swift -swift-version 5 -import-objc-header Sources/Audio/Audio.h Sources/Audio/{Audio,Extra,DoP}.swift Sources/Library/{Library,NAS}.swift \
+swiftc -D PHONOCOVE_CLI Sources/App/Localization.swift -swift-version 5 -import-objc-header Sources/Audio/Audio.h Sources/Audio/{Audio,Extra,DoP,VULevels}.swift Sources/Library/{Library,NAS}.swift \
     Tests/Audio/main.swift "$testdir/audio.o" -framework AudioToolbox -framework AudioUnit \
     -framework CoreAudio -framework NetFS -o "$testdir/verify"
 "$testdir/verify" "$testdir"

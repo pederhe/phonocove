@@ -928,6 +928,13 @@
 /* transport */
 "transport.adjustVolumeOnYourAmp" = "请用耳放调节音量";
 "transport.audioOutputAndSignalPath" = "音频输出与信号路径";
+"transport.vu.cover" = "封面";
+"transport.vu.meters" = "VU";
+"transport.vu.showCover" = "显示专辑封面";
+"transport.vu.showMeters" = "显示 VU 表";
+"transport.vu.amber" = "暖琥珀";
+"transport.vu.blue" = "深海蓝";
+"transport.vu.sensitivity" = "表针灵敏度 · 不影响播放音量";
 "transport.backToLibrary" = "返回曲库";
 "transport.bitPerfect" = "原精度 · ";
 "transport.bitPerfectStandby" = "原精度待机";

@@ -218,7 +218,10 @@ extension Player {
         } else {
             let center = full ? bounds.midX : bar.frame.midX
             let w = min(590, bounds.width - (full ? 80 : left + 56))
-            bottom = R(x: center - w / 2, y: 0, width: w, height: full ? bounds.height - 90 : bar.frame.minY - 5)
+            // The VU seek bar runs the width of the deck. Keep transient
+            // notices over its noninteractive nameplate, clear of the controls.
+            let limit = showingVU ? vuLayout.panel.maxY + 6 : (full ? bounds.height - 90 : bar.frame.minY - 5)
+            bottom = R(x: center - w / 2, y: 0, width: w, height: limit)
         }
         // Leave the page header and its first row of controls accessible.
         let corner = R(x: 0, y: full ? 56 : 158, width: bounds.width - 34, height: bounds.height)
