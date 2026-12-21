@@ -171,7 +171,8 @@ final class AudioEngine {
         active = nil
         lastPosition = 0
         if let s = previous {
-            tyCancel(s.output)  // silence immediately even if the disk is blocked in read()
+            // Stop reads immediately. Float PCM fades using only already-buffered frames.
+            tyCancel(s.output)
             control.async { s.teardown() }
         }
     }

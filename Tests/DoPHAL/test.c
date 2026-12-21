@@ -131,7 +131,14 @@ static OSStatus start(void) {
 #define AudioDeviceDestroyIOProcID(d,p) (assert(!hal.running && hal.hasProc),hal.hasProc=false,noErr)
 #define AudioDeviceStart(d,p) (start())
 #define AudioDeviceStop(d,p) (assert(hal.running),hal.running=0,noErr)
-#define usleep(n) ((void)(n))
+// Exercise the production float startup, render and shutdown path offline.
+static void mockWait(unsigned micros);
+#define usleep(n) mockWait(n)
+#define AudioUnitGetProperty(unit,key,scope,bus,out,size) ((void)(unit),(void)(size),*(AudioDeviceID *)(out)=10,noErr)
+#define AudioOutputUnitStart(unit) ((void)(unit),noErr)
+#define AudioOutputUnitStop(unit) ((void)(unit))
+#define AudioUnitUninitialize(unit) ((void)(unit))
+#define AudioComponentInstanceDispose(unit) ((void)(unit))
 #include "../../Sources/Audio/Audio.c"
 
 static uint32_t output[64];
@@ -250,6 +257,128 @@ static void seamTest(void) {
     free(io);
     tyDestroy(s);
 }
+static TYAudio *floatStream(double rate) {
+    reset();
+    TYAudio *s=tyCreate();
+    s->device=10;
+    s->au=(AudioUnit)s;
+    s->rate=hal.physical.mSampleRate=rate;
+    s->capacity=4096;s->mask=s->capacity-1;
+    s->ring=calloc(s->capacity*2,sizeof(float));
+    s->tailMS=45;
+    float input[8192];
+    for (int i=0;i<4096;i++) {input[2*i]=1;input[2*i+1]=-0.5f;}
+    tyGain(s,0.5f);
+    tyPut(s,input,4096);
+    assert(tyBegin(s)==0);
+    return s;
+}
+
+static void pullPCM(TYAudio *s,float *left,UInt32 n) {
+    float right[2048];
+    assert(n<=2048);
+    AudioBufferList *io=calloc(1,sizeof(AudioBufferList)+sizeof(AudioBuffer));
+    io->mNumberBuffers=2;
+    io->mBuffers[0]=(AudioBuffer){1,n*4,left};
+    io->mBuffers[1]=(AudioBuffer){1,n*4,right};
+    AudioUnitRenderActionFlags flags=0;
+    assert(render(s,&flags,NULL,0,n,io)==noErr);
+    for (UInt32 i=0;i<n;i++) assert(right[i]==-0.5f*left[i]);
+    free(io);
+}
+
+static TYAudio *draining;
+static unsigned waits;
+static void mockWait(unsigned micros) {
+    if (micros!=1000) return;
+    waits++;
+    if (draining) {
+        float left[128];
+        assert(draining->started);
+        pullPCM(draining,left,128);
+    }
+}
+
+static void pcmFadeTest(void) {
+    float samples[2048];
+    for (int rate=44100;rate<=192000;rate=rate==44100?48000:rate*2) {
+        TYAudio *s=floatStream(rate);
+        unsigned frames=(unsigned)llround(rate*0.005);
+        // Unequal callbacks, including one that straddles the end of the fade.
+        pullPCM(s,samples,37);
+        pullPCM(s,samples+37,frames);
+        assert(samples[0]==0 && samples[frames-1]==0.5f && samples[frames+36]==0.5f);
+        for (unsigned i=1;i<frames;i++) {
+            assert(samples[i]>=samples[i-1] && samples[i]-samples[i-1]<0.8f/frames);
+        }
+        uint64_t head=tyPlayed(s);
+        tyCancel(s);
+        assert(tyCancelled(s));
+        pullPCM(s,samples,83);
+        tyCancel(s);
+        pullPCM(s,samples+83,frames);
+        assert(samples[0]==0.5f && samples[frames-1]==0);
+        for (unsigned i=1;i<frames;i++) {
+            assert(samples[i]<=samples[i-1] && samples[i-1]-samples[i]<0.8f/frames);
+        }
+        for (unsigned i=frames;i<frames+83;i++) assert(!samples[i]);
+        pullPCM(s,samples,512);
+        assert(tyPlayed(s)==head+frames && !tyUnderruns(s) && !tyStarved(s));
+        tyDestroy(s);
+    }
+    // A second skip during startup must not jump back to full volume.
+    TYAudio *s=floatStream(48000);
+    pullPCM(s,samples,60);
+    float level=samples[59];
+    tyLimit(s,79); // Only 19 usable frames left before a revoked track.
+    tyCancel(s);
+    pullPCM(s,samples,256);
+    assert(level>0 && level<0.1f && samples[0]==level && samples[18]==0);
+    for (int i=1;i<256;i++) assert(samples[i]<=samples[i-1] && samples[i]>=0);
+    assert(tyPlayed(s)==79 && !tyUnderruns(s));
+    tyDestroy(s);
+    s=floatStream(48000);
+    tyCancel(s);
+    pullPCM(s,samples,256);
+    assert(!tyPlayed(s) && !tyUnderruns(s));
+    for (int i=0;i<256;i++) assert(!samples[i]);
+    tyDestroy(s);
+
+    // Seam across a ring wrap after startup. No new fade at the next song,
+    // and a stop during silence must not bring freshly buffered audio back.
+    s=floatStream(48000);
+    pullPCM(s,samples,2048);
+    pullPCM(s,samples,2047);
+    const float next[]={-1,0.5f,1,-0.5f};
+    tyPut(s,next,2);
+    pullPCM(s,samples,4);
+    assert(samples[0]==0.5f && samples[1]==-0.5f && samples[2]==0.5f && !samples[3]);
+    tyPut(s,next,2);
+    tyCancel(s);
+    pullPCM(s,samples,2);
+    assert(!samples[0] && !samples[1] && tyPlayed(s)==4098 && tyUnderruns(s)==1);
+    tyDestroy(s);
+
+    // Closing must allow the driver to consume the fade, but never wait
+    // indefinitely if the device stops delivering callbacks.
+    s=floatStream(48000);
+    pullPCM(s,samples,512);
+    tyCancel(s);
+    waits=0;draining=s;
+    tyClose(s);
+    draining=NULL;
+    assert(tyPlayed(s)==752 && waits==3 && !tyUnderruns(s));
+    tyDestroy(s);
+    s=floatStream(48000);
+    pullPCM(s,samples,512);
+    tyCancel(s);
+    waits=0;
+    tyClose(s);
+    assert(waits>0 && waits<=80 && tyPlayed(s)==512);
+    tyDestroy(s);
+    puts("Float PCM: 5 ms fades at 44.1–192 kHz, split callbacks, rapid skips, short tails and bounded close passed.");
+}
+
 static void networkTest(void) {
     reset();
     TYAudio *s=tyCreate();
@@ -418,7 +547,7 @@ int main(void) {
     assert(networkMount("/mnt/studio/live/song.wav",mounts,2));
     assert(!networkMount("/mnt/studio2/song.wav",mounts,2));
     assert(!networkMount("/mnt/studio/local/song.wav",mounts,2));
-    seamTest(); networkTest();
+    seamTest(); pcmFadeTest(); networkTest();
     usbCarrierTest();
     packetTest(176400,false);packetTest(352800,true);packetTest(705600,false);
     reset();hal.transport=kAudioDeviceTransportTypeBuiltIn;rejected(5,"USB-TEST",176400);

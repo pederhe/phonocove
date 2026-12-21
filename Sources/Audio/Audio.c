@@ -153,6 +153,8 @@ typedef struct {
     _Atomic(bool) ready;
 } TYDoP;
 
+typedef enum { TYPlaying, TYStopRequested, TYSilent } TYStopState;
+
 struct TYAudio {
     AudioUnit au;
     TYDoP *dop;
@@ -166,9 +168,11 @@ struct TYAudio {
     float *ring;
     uint32_t capacity,mask;
     uint32_t tailMS;
+    // Float PCM only. After startup the render callback owns the envelope.
     float smooth;
+    uint32_t fadeFrames, fadeOutFrames, fadeOutLeft;
     _Atomic(float) gain;
-    _Atomic(bool) cancelled;
+    _Atomic(TYStopState) stop;
     _Atomic(bool) formatFault;
     _Atomic(uint64_t) head;
     _Atomic(uint64_t) tail;
@@ -179,7 +183,7 @@ TYAudio *tyCreate(void) {
     if (!s) return NULL;
     atomic_init(&s->underruns,0);atomic_init(&s->bits,0);atomic_init(&s->transport,0);
     atomic_init(&s->starved,false);
-    atomic_init(&s->cancelled,false);atomic_init(&s->formatFault,false);
+    atomic_init(&s->stop,TYPlaying);atomic_init(&s->formatFault,false);
     atomic_init(&s->limit,0);atomic_init(&s->gain,0);atomic_init(&s->head,0);atomic_init(&s->tail,0);
     return s;
 }
@@ -201,8 +205,11 @@ static void underrun(TYAudio *s,uint32_t actual,uint32_t requested) {
     s->emptyFrames+=requested-actual;
     if (s->emptyFrames>=(uint32_t)(s->rate*2.5)) atomic_store(&s->starved,true);
 }
-void tyCancel(TYAudio *s) {atomic_store(&s->cancelled,true);}
-bool tyCancelled(TYAudio *s){return atomic_load(&s->cancelled);}
+void tyCancel(TYAudio *s) {
+    TYStopState playing=TYPlaying;
+    atomic_compare_exchange_strong(&s->stop,&playing,TYStopRequested);
+}
+bool tyCancelled(TYAudio *s){return atomic_load(&s->stop)!=TYPlaying;}
 void tyLimit(TYAudio *s, uint64_t end) {atomic_store(&s->limit,end);}
 bool tyLimited(TYAudio *s) {return atomic_load(&s->limit)!=0;}
 // A pending song can be revoked after decoding. Never move either ring
@@ -228,6 +235,13 @@ void tyPut(TYAudio *s,const float *src,uint32_t frames) {
     if (frames>n)memcpy(s->ring,src+2*n,2*(frames-n)*sizeof(float));
     atomic_store_explicit(&s->tail,tail+frames,memory_order_release);
 }
+// Smoothstep has zero slope at both ends. Frame counts, not callback sizes,
+// determine the transition length. A one-frame tail can only be silenced.
+static float fadeLevel(uint32_t index,uint32_t frames) {
+    if (frames<=1) return 0;
+    float x=(float)index/(float)(frames-1);
+    return x*x*(3.0f-2.0f*x);
+}
 static OSStatus render(void *ctx,AudioUnitRenderActionFlags *flags,const AudioTimeStamp *ts,
                        UInt32 bus,UInt32 n,AudioBufferList *io) {
     (void)ts;(void)bus;
@@ -235,9 +249,22 @@ static OSStatus render(void *ctx,AudioUnitRenderActionFlags *flags,const AudioTi
     uint64_t head=atomic_load_explicit(&s->head,memory_order_relaxed);
     uint64_t end=renderEnd(s,head);
     UInt32 available=(UInt32)(end-head);
+    TYStopState stop=atomic_load(&s->stop);
+    if (tyStarved(s) || stop==TYSilent) available=0;
+    if (stop==TYStopRequested) {
+        // Never start a cancelled track or wake one already outputting silence.
+        // Freeze the current level if a second skip interrupts the fade-in.
+        if (!s->fadeOutFrames && head && !s->emptyFrames && available) {
+            s->fadeOutFrames=s->fadeOutLeft=available<s->fadeFrames?available:s->fadeFrames;
+            if (head<s->fadeFrames) s->smooth*=fadeLevel((uint32_t)head-1,s->fadeFrames);
+        }
+        if (available>s->fadeOutLeft) available=s->fadeOutLeft;
+        // Acknowledge on the following callback, after handing the final
+        // ramp to the driver. A partial last buffer is zero-filled below.
+        if (!available) atomic_store(&s->stop,TYSilent);
+    }
     if(available>n)available=n;
-    if(atomic_load_explicit(&s->cancelled,memory_order_relaxed)||tyStarved(s))available=0;
-    underrun(s,available,n);
+    if(stop==TYPlaying) underrun(s,available,n);
     if(!io || io->mNumberBuffers!=2 || !io->mBuffers[0].mData || !io->mBuffers[1].mData ||
        io->mBuffers[0].mDataByteSize<sizeof(float)*n || io->mBuffers[1].mDataByteSize<sizeof(float)*n){
         atomic_store(&s->formatFault,true);
@@ -249,13 +276,16 @@ static OSStatus render(void *ctx,AudioUnitRenderActionFlags *flags,const AudioTi
     float target=atomic_load_explicit(&s->gain,memory_order_relaxed);
     float cur=s->smooth;
     if(available) {
-        float step=(target-cur)/(float)available;
+        float step=stop==TYPlaying?(target-cur)/(float)available:0;
         for(UInt32 j=0;j<available;j++){
             const float *frame=s->ring+2*((head+j)&s->mask);
             cur+=step;
-            left[j]=frame[0]*cur;right[j]=frame[1]*cur;
+            float level=cur;
+            if (stop==TYStopRequested) level*=fadeLevel(--s->fadeOutLeft,s->fadeOutFrames);
+            else if (head+j<s->fadeFrames) level*=fadeLevel((uint32_t)(head+j),s->fadeFrames);
+            left[j]=frame[0]*level;right[j]=frame[1]*level;
         }
-        s->smooth=target;
+        if (stop==TYPlaying) s->smooth=target;
         atomic_store_explicit(&s->head,head+available,memory_order_release);
     } else *flags|=kAudioUnitRenderAction_OutputIsSilence;
     if(available<n) {
@@ -501,7 +531,7 @@ static OSStatus renderDoP(AudioDeviceID d,const AudioTimeStamp *now,
     uint64_t end=renderEnd(s,head);
     uint64_t initial=head;
     bool send=!tyStarved(s) && atomic_load_explicit(&p->ready,memory_order_acquire) &&
-              !atomic_load_explicit(&s->cancelled,memory_order_relaxed);
+              !tyCancelled(s);
     uint32_t *out=io->mBuffers[0].mData;
     UInt32 frames=io->mBuffers[0].mDataByteSize/8;
     uint32_t preamble=p->preamble>frames?frames:p->preamble;
@@ -677,7 +707,15 @@ int tyOpenInteger(TYAudio *s,uint32_t d,const char *uid,double rate,uint32_t bit
 }
 
 void tyClose(TYAudio *s) {
-    tyCancel(s);
+    // Only explicit stops of a running float stream need a final render.
+    // Wait on the device queue, never the main thread or audio callback.
+    // A disconnected driver may never call back, so bound the wait.
+    if (s->au && s->started && atomic_load(&s->stop)==TYStopRequested) {
+        uint32_t budget=s->tailMS<80?s->tailMS:80;
+        while (budget-- && atomic_load(&s->stop)==TYStopRequested &&
+               !atomic_load(&s->formatFault) && !tyStarved(s)) usleep(1000);
+    }
+    atomic_store(&s->stop,TYSilent);
     if (s->dop) {closeDoP(s);return;}
     if(s->au){
         if(s->started) AudioOutputUnitStop(s->au);
@@ -751,6 +789,9 @@ int tyBegin(TYAudio *s) {
     if(tyCancelled(s))return 1;
     int check=tyHealth(s);if(check)return check;
     if (s->dop) return startDoP(s);
+    // The session clock runs through gapless joins, so only a new stream
+    // (including a seek or resume) starts at zero.
+    s->fadeFrames=(uint32_t)llround(s->rate*0.005);
     s->smooth=atomic_load(&s->gain);
     if(AudioOutputUnitStart(s->au)!=noErr)return 3;
     s->started=true;return 0;

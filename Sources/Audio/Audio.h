@@ -38,6 +38,8 @@ TYOutputInfo tyReadOutput(TYAudio *s);
 void tyNetwork(TYAudio *s, bool network);
 bool tyStarved(TYAudio *s);
 void tyDestroy(TYAudio *s);
+// Nonblocking. Stop the producer now and let running float PCM render a
+// short fade from its ring. Close on the device queue to drain that fade.
 void tyCancel(TYAudio *s);
 bool tyCancelled(TYAudio *s);
 // Queue edit: limit this session to the current item's already-submitted end.
