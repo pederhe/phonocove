@@ -2,6 +2,9 @@
 
 ## Unreleased · 尚未发布
 
+- Compatible PCM automatically uses integer output at unity gain. Check PCM and DoP data on the Mac, keep adjacent CUE tracks continuous during resampling, and compare editions locally before choosing a favorite.
+- 兼容的 PCM 音源在满足条件时自动使用整数输出。新增 PCM 和 DoP 主机端样本校验、连续 CUE 重采样衔接和本地专辑版本推荐。
+
 - Larger messages above the playback bar let you play new picks or undo a metadata edit. Hover to keep a message visible. Errors stay in the upper right with a retry button for AI requests.
 - 播放栏上方的提示已加大，可直接播放新推荐或撤销资料编辑。鼠标悬停时暂停倒计时。错误提示在右上角保留，AI 选曲失败时可点「重试」。
 

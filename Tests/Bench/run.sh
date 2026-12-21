@@ -25,7 +25,18 @@ PHONOCOVE_EXPECT_LANGUAGE=zh-Hans "$app" -AppleLanguages '(zh-Hans)'
 PHONOCOVE_EXPECT_LANGUAGE=en RESTORE=1 "$app" -AppleLanguages '(fr-FR,zh-Hans)'
 PHONOCOVE_EXPECT_LANGUAGE=en CHECK_SMART=1 "$app" -AppleLanguages '(en)'
 PHONOCOVE_HOME="$tmp/en" PHONOCOVE_TEST="$tmp/screenshots/en" PHONOCOVE_EXPECT_LANGUAGE=en "$app" -AppleLanguages '(en)'
+mkdir -p "$tmp/fixtures"
+python3 - "$tmp/fixtures/audio.wav" <<'PYTHON'
+import math, struct, sys, wave
+with wave.open(sys.argv[1], 'wb') as out:
+    out.setparams((2,2,44100,0,'NONE',''))
+    out.writeframes(b''.join(struct.pack('<hh',round(16384*math.sin(2*math.pi*997*i/44100)),
+                                      round(16384*math.cos(2*math.pi*997*i/44100))) for i in range(3*44100)))
+PYTHON
+afconvert -f flac -d flac "$tmp/fixtures/audio.wav" "$tmp/fixtures/audio.flac"
+afconvert -f m4af -d alac "$tmp/fixtures/audio.wav" "$tmp/fixtures/audio.m4a"
 for lang in en zh-Hans; do
+    PHONOCOVE_HOME="$tmp/fidelity-$lang" PHONOCOVE_TEST="$tmp/screenshots/$lang" PHONOCOVE_EXPECT_LANGUAGE="$lang" CHECK_FIDELITY="$tmp/fixtures" "$app" -AppleLanguages "($lang)"
     PHONOCOVE_HOME="$tmp/import-$lang" PHONOCOVE_TEST="$tmp/screenshots/$lang" PHONOCOVE_EXPECT_LANGUAGE="$lang" CHECK_IMPORT_TIP=1 "$app" -AppleLanguages "($lang)"
     PHONOCOVE_HOME="$tmp/settings-$lang" PHONOCOVE_TEST="$tmp/screenshots/$lang" PHONOCOVE_EXPECT_LANGUAGE="$lang" CHECK_SETTINGS=1 "$app" -AppleLanguages "($lang)"
     PHONOCOVE_HOME="$tmp/lucky-$lang" PHONOCOVE_TEST="$tmp/screenshots/$lang" PHONOCOVE_EXPECT_LANGUAGE="$lang" CHECK_LUCKY=1 "$app" -AppleLanguages "($lang)"

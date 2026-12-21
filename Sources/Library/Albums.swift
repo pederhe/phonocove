@@ -153,7 +153,7 @@ extension Player {
             item.toolTip = e.name + " · " + e.subtitle + "\n" + parent(e.first.path)
         }
         menu.sep()
-        menu.option(L("albums.analyzeAndCompareEditions")) { self.measurements(a.versions.flatMap(\.songs)) }
+        menu.option(L("albums.analyzeAndCompareEditions")) { self.compareEditions(a) }
         if defaultKey != a.choice {
             menu.option(L("albums.makeThisTheDefaultEdition")) { self.changeEdition(a, a.choice, remember: true) }
         }

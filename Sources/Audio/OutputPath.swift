@@ -9,6 +9,7 @@ struct OutputProfile: Codable {
     let match: Bool
     let gain: Float
     let gainBeforeMute: Float?
+    var automaticExclusive: Bool?
 
     var boundedGain: Float { gain.isFinite ? max(0, min(1, gain)) : 0 }
 }
@@ -17,14 +18,15 @@ extension Settings {
     mutating func switchOutput(to target: String, name label: String, allowLouder: Bool = false) {
         guard uid != target else { return }
         if outputProfiles == nil { outputProfiles = [:] }
-        outputProfiles?[uid] = OutputProfile(exclusive: exclusive, match: match, gain: gain, gainBeforeMute: gainBeforeMute)
+        outputProfiles?[uid] = OutputProfile(exclusive: exclusive, match: match, gain: gain, gainBeforeMute: gainBeforeMute, automaticExclusive: automaticExclusive)
         let saved = outputProfiles?[target]
         let level = saved?.boundedGain ?? 0.25
         // Never unmute, ramp up, or start at full volume just because a
         // different output was selected. Raising gain requires a separate click.
         gain = allowLouder && saved != nil && gain > 0 ? level : min(gain, level)
         gainBeforeMute = gain == 0 ? (level == 0 ? saved?.gainBeforeMute : min(level, 0.25)) : nil
-        exclusive = saved?.exclusive ?? false
+        exclusive = saved?.exclusive ?? !target.isEmpty
+        automaticExclusive = saved == nil ? !target.isEmpty : saved?.automaticExclusive
         match = saved?.match ?? true
         dop = false
         uid = target
@@ -74,7 +76,12 @@ struct OutputPath {
     let stream: String
     let device: String
     let verification: OutputVerification
-    let note: String
+    private let explanation: String
+    private let conversion: ConversionReason?
+    var note: String {
+        if let conversion { return conversion.text + " " + explanation }
+        return explanation
+    }
 
     static func percent(_ gain: Float) -> String {
         if gain <= 0 { return L("volume.muted") }
@@ -89,6 +96,7 @@ struct OutputPath {
         let settings = player.prefs
         let rate = player.actualRate
         active = player.playing && !player.starting && rate > 0 && song != nil
+        conversion = active ? live?.conversion : nil
         dsd = song?.isDSD == true
         direct = active && live?.mode == .dop
         let integer = active && live?.mode == .integerPCM
@@ -105,17 +113,17 @@ struct OutputPath {
             stream = "—"
             verification = .idle
             if unavailable {
-                note = L("output.reconnectTheDeviceOrChooseAnother")
+                explanation = L("output.reconnectTheDeviceOrChooseAnother")
             } else if player.usesDoP {
-                note = settings.gain == 0 ? L("output.unmuteBeforeEnablingPassthrough") : L("output.removeYourHeadphonesAndTurnThe")
+                explanation = settings.gain == 0 ? L("output.unmuteBeforeEnablingPassthrough") : L("output.removeYourHeadphonesAndTurnThe")
             } else if pausedForChange {
-                note = L("output.outputChangedCheckTheVolumeBefore")
+                explanation = L("output.outputChangedCheckTheVolumeBefore")
             } else if dsd {
-                note = L("output.passthroughIsOffDSDWillPlay")
+                explanation = L("output.passthroughIsOffDSDWillPlay")
             } else if let selected {
-                note = L("output.deviceRate") + hz(selected.rate) + L("output.playToSeeTheSignalPath")
+                explanation = L("output.deviceRate") + hz(selected.rate) + L("output.playToSeeTheSignalPath")
             } else {
-                note = L("output.startPlaybackToSeeTheActual")
+                explanation = L("output.startPlaybackToSeeTheActual")
             }
             return
         }
@@ -150,47 +158,57 @@ struct OutputPath {
 
         // A known transformation takes precedence even if the driver cannot
         // report its formats. Integer PCM and DoP bypass the software slider.
-        if let live, live.gain != 1 {
+        if live?.mismatch == true {
+            verification = .unknown
+            explanation = L("signal.mismatch")
+        } else if let live, live.underruns > 0 {
+            verification = .unknown
+            explanation = L("signal.interrupted", live.underruns)
+        } else if let live, live.gain != 1 {
             verification = .processed
-            note = String(format: L("output.loudnessGainApplied"), 20 * log10(max(1e-9, Double(live.gain))))
+            explanation = String(format: L("output.loudnessGainApplied"), 20 * log10(max(1e-9, Double(live.gain))))
         } else if !direct && dsd {
             verification = .processed
-            note = L("output.dsdIsPlayingAsPCMEnable")
+            explanation = L("output.dsdIsPlayingAsPCMEnable")
         } else if resampled {
             verification = .processed
-            note = L("output.resampledFromTo", hz(sourceRate), hz(rate))
+            explanation = L("output.resampledFromTo", hz(sourceRate), hz(rate))
         } else if !bypass && settings.gain != 1 {
             verification = .processed
-            note = settings.gain == 0 ? L("output.muted") : L("output.volumeReduced")
+            explanation = settings.gain == 0 ? L("output.muted") : L("output.volumeReduced")
         } else if let output {
             if !output.hogKnown || player.realHog != output.exclusive {
                 verification = .unknown
-                note = L("output.accessUnconfirmed")
+                explanation = L("output.accessUnconfirmed")
             } else if !output.exclusive {
                 verification = .shared
-                note = L("output.sharedOutputMayIncludeSystemMixing")
+                explanation = L("output.sharedOutputMayIncludeSystemMixing")
             } else if output.physical.bits == 0 || output.virtualFormat.bits == 0 {
                 verification = .unknown
-                note = L("output.incompleteFormats")
+                explanation = L("output.incompleteFormats")
             } else if !output.physical.matchesRate(rate) || !output.virtualFormat.matchesRate(rate) || !(sourceRate > 0) {
                 verification = .unknown
-                note = L("output.rateUnconfirmed")
+                explanation = L("output.rateUnconfirmed")
             } else if bypass {
                 let validSource = direct ? dsd && sourceRate == rate * 16 : !dsd
-                if output.carrierVerified && validSource {
+                if output.carrierVerified && validSource && (live?.checked ?? 0) > 0 {
                     verification = .verified
-                    note = direct ? L("output.doPVerifiedOnThisMacCheck") : L("output.integerFormatsVerifiedOnThisMac")
+                    let frames = (live?.checked ?? 0).formatted()
+                    explanation = direct ? L("output.doPVerifiedOnThisMacCheck", frames) : L("output.integerFormatsVerifiedOnThisMac", frames)
+                } else if output.carrierVerified && validSource {
+                    verification = .checking
+                    explanation = L("signal.waiting")
                 } else {
                     verification = .unknown
-                    note = L("output.passthroughUnconfirmed")
+                    explanation = L("output.passthroughUnconfirmed")
                 }
             } else {
                 verification = .originalRate
-                note = L("output.sampleRateMatchedAt0DB")
+                explanation = L("output.sampleRateMatchedAt0DB")
             }
         } else {
             verification = .checking
-            note = L("output.readingFormats")
+            explanation = L("output.readingFormats")
         }
     }
 }

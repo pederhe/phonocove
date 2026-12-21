@@ -146,6 +146,9 @@ typedef struct {
     bool pcm;
     uint16_t *words;
     int32_t *integer;
+    // One checksum per 256 stereo frames. A checkpoint belongs to the
+    // final frame of its block, with the same SPSC lifetime as that frame.
+    uint64_t *checks, submittedHash, renderedHash;
     uint32_t preamble, marker;
     uint64_t epoch;
     TYWatch watches[24];
@@ -177,6 +180,8 @@ struct TYAudio {
     _Atomic(uint64_t) head;
     _Atomic(uint64_t) tail;
     _Atomic(uint64_t) limit;
+    _Atomic(uint64_t) verified;
+    _Atomic(bool) mismatch, sealed;
 };
 TYAudio *tyCreate(void) {
     TYAudio *s=calloc(1,sizeof(*s));
@@ -185,6 +190,7 @@ TYAudio *tyCreate(void) {
     atomic_init(&s->starved,false);
     atomic_init(&s->stop,TYPlaying);atomic_init(&s->formatFault,false);
     atomic_init(&s->limit,0);atomic_init(&s->gain,0);atomic_init(&s->head,0);atomic_init(&s->tail,0);
+    atomic_init(&s->verified,0);atomic_init(&s->mismatch,false);atomic_init(&s->sealed,false);
     return s;
 }
 void tyBuffer(TYAudio *s,double seconds,uint32_t mib) {
@@ -192,6 +198,21 @@ void tyBuffer(TYAudio *s,double seconds,uint32_t mib) {
     s->bufferMiB=mib>1024?1024:mib;
 }
 uint32_t tyUnderruns(TYAudio *s) {return atomic_load(&s->underruns);}
+uint64_t tyVerifiedFrames(TYAudio *s) {return atomic_load(&s->verified);}
+bool tyMismatch(TYAudio *s) {return atomic_load(&s->mismatch);}
+// Last write is published. No more frames are expected during device drain.
+void tySeal(TYAudio *s) {
+    atomic_store(&s->sealed,true);
+    // A short track may have drained before EOF was reported. Acquiring the
+    // final head publishes the callback's hash. No later callback can advance.
+    uint64_t end=tySubmitted(s);
+    if (s->dop && end && tyPlayed(s)==end) {
+        if (s->dop->renderedHash!=s->dop->submittedHash) {
+            atomic_store(&s->mismatch,true);
+            atomic_store(&s->formatFault,true);
+        } else atomic_store(&s->verified,end);
+    }
+}
 uint32_t tyOutputBits(TYAudio *s) {return atomic_load(&s->bits);}
 uint32_t tyTransport(TYAudio *s) {return atomic_load(&s->transport);}
 void tyNetwork(TYAudio *s,bool network) {s->network=network;}
@@ -200,7 +221,7 @@ bool tyStarved(TYAudio *s) {return atomic_load(&s->starved);}
 // running, so even a late read between two control polls cannot resume.
 static void underrun(TYAudio *s,uint32_t actual,uint32_t requested) {
     if (actual>0) s->emptyFrames=0;
-    if (actual>=requested || s->rate<=0 || tyStarved(s)) return;
+    if (actual>=requested || s->rate<=0 || tyStarved(s) || tyLimited(s) || atomic_load(&s->sealed)) return;
     if (!s->emptyFrames) atomic_fetch_add_explicit(&s->underruns,1,memory_order_relaxed);
     s->emptyFrames+=requested-actual;
     if (s->emptyFrames>=(uint32_t)(s->rate*2.5)) atomic_store(&s->starved,true);
@@ -283,7 +304,9 @@ static OSStatus render(void *ctx,AudioUnitRenderActionFlags *flags,const AudioTi
             float level=cur;
             if (stop==TYStopRequested) level*=fadeLevel(--s->fadeOutLeft,s->fadeOutFrames);
             else if (head+j<s->fadeFrames) level*=fadeLevel((uint32_t)(head+j),s->fadeFrames);
-            left[j]=frame[0]*level;right[j]=frame[1]*level;
+            // Keep replay gain headroom until after the live volume and fade.
+            left[j]=fminf(1,fmaxf(-1,frame[0]*level));
+            right[j]=fminf(1,fmaxf(-1,frame[1]*level));
         }
         if (stop==TYPlaying) s->smooth=target;
         atomic_store_explicit(&s->head,head+available,memory_order_release);
@@ -483,6 +506,23 @@ TYOutputInfo tyReadOutput(TYAudio *s) {
     return info;
 }
 
+// A rolling checksum detects reordered or changed samples across the ring.
+// Producer hashes decoder output. The IOProc independently reads back the
+// final host buffer. No locks, allocation, or driver calls on the audio thread.
+static inline uint64_t foldSample(uint64_t hash,uint32_t l,uint32_t r) {
+    hash=(hash^l)*UINT64_C(1099511628211);
+    return (hash^r)*UINT64_C(1099511628211);
+}
+static void checkpoint(TYAudio *s,const uint16_t *dsd,const int32_t *pcm,uint64_t tail,uint32_t n) {
+    TYDoP *p=s->dop;
+    uint64_t hash=p->submittedHash;
+    for (uint32_t i=0;i<n;i++) {
+        hash=pcm ? foldSample(hash,(uint32_t)pcm[2*i],(uint32_t)pcm[2*i+1])
+                 : foldSample(hash,dsd[2*i],dsd[2*i+1]);
+        if (((tail+i)&255)==255) p->checks[((tail+i)&s->mask)>>8]=hash;
+    }
+    p->submittedHash=hash;
+}
 uint32_t tyWriteDoP(TYAudio *s,const uint16_t *src,uint32_t frames) {
     if (!s || !s->dop || !s->dop->words || !src || !frames || tyCancelled(s) || tyStarved(s) ||
         atomic_load(&s->formatFault) || frames>tySpace(s)) return 0;
@@ -490,6 +530,7 @@ uint32_t tyWriteDoP(TYAudio *s,const uint16_t *src,uint32_t frames) {
     uint32_t i=tail&s->mask;
     uint32_t first=s->capacity-i;
     if (first>frames) first=frames;
+    checkpoint(s,src,NULL,tail,frames);
     memcpy(s->dop->words+2*i,src,2*first*sizeof(uint16_t));
     if (frames>first) memcpy(s->dop->words,src+2*first,2*(frames-first)*sizeof(uint16_t));
     atomic_store_explicit(&s->tail,tail+frames,memory_order_release);
@@ -502,6 +543,7 @@ uint32_t tyWriteInteger(TYAudio *s,const int32_t *src,uint32_t frames) {
     uint64_t tail=tySubmitted(s);
     uint32_t at=tail&s->mask, n=s->capacity-at;
     if (n>frames) n=frames;
+    checkpoint(s,NULL,src,tail,frames);
     memcpy(s->dop->integer+2*at,src,8*n);
     if (frames>n) memcpy(s->dop->integer,src+2*n,8*(frames-n));
     atomic_store_explicit(&s->tail,tail+frames,memory_order_release);
@@ -561,6 +603,36 @@ static OSStatus renderDoP(AudioDeviceID d,const AudioTimeStamp *now,
         atomic_store(&s->formatFault,true);
         zeroBuffers(io);
         return noErr;
+    }
+    if (head>initial) {
+        uint64_t hash=p->renderedHash, checked=0;
+        bool ok=true;
+        const uint32_t *payload=out+2*preamble;
+        for (uint64_t pos=initial;pos<head;pos++,payload+=2) {
+            uint32_t l=payload[0],r=payload[1];
+            if (!p->integer) {
+                uint32_t tag=p->marker^(((pos-initial+preamble)&1)?0xff000000u:0);
+                ok=ok && (l&0xff0000ff)==tag && (r&0xff0000ff)==tag;
+                l=(l>>8)&65535; r=(r>>8)&65535;
+            }
+            hash=foldSample(hash,l,r);
+            if ((pos&255)==255) {
+                ok=ok && hash==p->checks[(pos&s->mask)>>8];
+                checked=pos+1;
+            }
+        }
+        p->renderedHash=hash;
+        if (atomic_load(&s->sealed) && head==tySubmitted(s)) {
+            ok=ok && hash==p->submittedHash;
+            checked=head;
+        }
+        if (!ok) {
+            atomic_store(&s->mismatch,true);
+            atomic_store(&s->formatFault,true);
+            zeroBuffers(io);
+            return noErr;
+        }
+        if (checked) atomic_store(&s->verified,checked);
     }
     if (send) underrun(s,(uint32_t)(head-initial),frames-preamble);
     p->marker=marker;
@@ -685,6 +757,8 @@ static int openCarrier(TYAudio *s,uint32_t d,const char *uid,double rate,uint32_
     int check=checkDoP(s);
     if (check) return check;
     planBuffer(s);
+    p->checks=calloc(s->capacity>>8,sizeof(uint64_t));
+    if (!p->checks) return 3;
     if (bits) {
         p->integer=calloc((size_t)2*s->capacity,sizeof(*p->integer));
         if (!p->integer) return 3;
@@ -731,7 +805,7 @@ void tyClose(TYAudio *s) {
 void tyDestroy(TYAudio *s) {
     if(!s)return;
     tyClose(s);
-    if (s->dop) {free(s->dop->words);free(s->dop->integer);free(s->dop);}
+    if (s->dop) {free(s->dop->checks);free(s->dop->words);free(s->dop->integer);free(s->dop);}
     free(s->ring);free(s);
 }
 int tyConfigure(TYAudio *s,uint32_t d,const char *uid,double requested,bool exclusive,bool match) {
@@ -771,6 +845,7 @@ int tyConfigure(TYAudio *s,uint32_t d,const char *uid,double requested,bool excl
 }
 double tyOutputRate(TYAudio *s){return s->rate;}
 int tyHealth(TYAudio *s) {
+    if (tyMismatch(s)) return 8;
     if (tyStarved(s)) return 7;
     if (s->dop) {
         if (!s->dop->proc) return 1;

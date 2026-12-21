@@ -95,7 +95,8 @@ final class AnalysisJob {
         for i in 0...900 where report.bins[i] > 0 { bins[i-700] = Double(report.bins[i]) }
         return Measurement(fileHash: file, audioHash: digest(hash), stamp: before, lufs: Measurement.loudness(bins),
                            peak: report.peak, crest: report.crest, clipped: Int(report.clipped), usedBits: Int(report.bits),
-                           highBand: report.treble, energy: bins, exact: exactDSD != nil || intReader != nil)
+                           highBand: report.treble, energy: bins, exact: exactDSD != nil || intReader != nil,
+                           plateaus: Int(report.plateaus))
     }
 }
 
@@ -133,7 +134,7 @@ extension Player {
             }
         }
     }
-    func analyze(_ list: [Track], force: Bool = false) {
+    func analyze(_ list: [Track], force: Bool = false, revisit: String? = nil) {
         guard analysis == nil else { message(L("analysis.analysisInProgress", analysis!.progress)); return }
         let targets = list.filter { force || prefs.shelf.measurements[$0.id] == nil }
         guard !targets.isEmpty else { if !listening.idleAnalysis { message(L("analysis.allSelectedTracksHaveBeenAnalyzed")) }; return }
@@ -172,7 +173,16 @@ extension Player {
                 guard let self, self.analysis === job else { return }
                 self.analysis = nil
                 self.save()
-                self.message(L("analysis.summary", count, self.analysisErrors.count))
+                let summary = L("analysis.summary", count, self.analysisErrors.count)
+                if let revisit, !job.cancelled {
+                    self.message(summary, seconds: 12, action: (L("edition.results"), { player in
+                        guard let album = player.catalog.albums.first(where: { $0.familyID == revisit }) else {
+                            player.message(L("edition.reopen"))
+                            return
+                        }
+                        player.compareEditions(album)
+                    }))
+                } else { self.message(summary) }
                 self.relinkVerified()
             }
         }
@@ -202,7 +212,7 @@ extension Player {
         if action == 2 { editTags(selected) }
     }
     func startComparison(_ songs: [Track]) {
-        guard songs.count == 2, songs[0].id != songs[1].id, strictDevice == nil, songs.allSatisfy({ !$0.isDSD }),
+        guard songs.count == 2, songs[0].id != songs[1].id, songs.allSatisfy({ !$0.isDSD }),
               let a = prefs.shelf.measurements[songs[0].id], let b = prefs.shelf.measurements[songs[1].id],
               min(a.lufs,b.lufs) > -70 else { message(L("analysis.chooseTwoAnalyzedNonSilentPCM")); return }
         if lucky.original != nil || lucky.pending != nil { restoreLucky(resume: false) }
@@ -216,7 +226,7 @@ extension Player {
         switchComparison(to: 0, position: position)
     }
     func switchComparison(to requested: Int? = nil, position: Double? = nil) {
-        guard compareSongs.count == 2, strictDevice == nil else { message(L("analysis.selectTwoPCMTracksInCompare")); return }
+        guard compareSongs.count == 2 else { message(L("analysis.selectTwoPCMTracksInCompare")); return }
         let i = requested ?? (now?.id == compareSongs[0].id ? 1 : 0)
         let t = compareSongs[i]
         let offset = min(position ?? elapsed, max(0,t.duration-0.1))

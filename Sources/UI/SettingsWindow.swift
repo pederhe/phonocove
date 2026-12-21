@@ -441,10 +441,7 @@ private final class SettingsForm: NSView {
             p.updateAudioPreferences()
         }
         group(L("menu.advancedAudioLabel"))
-        toggle(L("advanced.bitPerfectPCMThisSession"), L("settings.pcmHint"), player.strictDevice != nil) { p, enabled in
-            p.setBitPerfectPCM(enabled)
-            return p.strictDevice != nil
-        }
+        row(L("signal.autoPCM"), L("settings.pcmHint"))
         row(L("settings.signal"), L("settings.diagnosticsHint"),
             button(L("menu.playbackDiagnostics")) { $0.showDiagnostics() })
     }

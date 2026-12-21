@@ -198,6 +198,13 @@ enum DoPFormat: UInt32, CaseIterable {
 /// oldest bit t0 is bit 15 of each numeric UInt16. Only the output callback
 /// adds marker bytes so that silence and audio use the same marker sequence.
 final class DoPReader {
+    static func needsConversion(_ error: Error) -> Bool {
+        guard let failure = error as? DSDReadError else { return false }
+        switch failure {
+        case .rate, .compressed: return true
+        default: return false
+        }
+    }
     static func interrupted(_ error: Error) -> Bool {
         if case DSDReadError.unavailable = error { return true }
         return false

@@ -14,6 +14,9 @@ struct Settings: Codable {
         get { directDSD == true }
         set { directDSD = newValue }
     }
+    // Only a new, named output gets opportunistic exclusive access. Old
+    // settings and explicit choices retain their original access policy.
+    var automaticExclusive: Bool?
     var registryFile: UUID?
     var collection: RecordShelf?
     var listening: ListeningOptions?
@@ -160,9 +163,6 @@ final class Player: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearchF
     #endif
     var position = 0.0, actualRate = 0.0, starting = false, buffering = false, realHog = false
     var playing = false { didSet { analysis?.pause(playing) } }
-    var strictDevice: String? {
-        didSet { if oldValue != strictDevice { settingsWindow?.reload(.playback) } }
-    }
     var lastAudioError: String?, diagnostics: DiagnosticPanel?
     var analysis: AnalysisJob? {
         didSet { curationWindow?.updateAnalysisControl() }
@@ -173,9 +173,12 @@ final class Player: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearchF
     var matchGains = [String: Float]()
     var dopVolume = DoPVolumeCheck(), checkingDSD = false
     private var confirmingDoP = false
-    var usesDoP: Bool { prefs.dop && now?.isDSD == true }
+    var usesDoP: Bool {
+        if playing, let live = engine.live { return live.mode == .dop }
+        return prefs.dop && now?.isDSD == true
+    }
     var dopActive: Bool { usesDoP && realHog && playing && !starting && actualRate > 0 }
-    var volumeLocked: Bool { (usesInteger || usesDoP) && (playing || prefs.gain > 0) }
+    var volumeLocked: Bool { usesDoP && (playing || prefs.gain > 0) }
     var deviceName = "", now: Track?, preview: Double?, queue = [Track](), cursor = 0
     var shelfRequest = ShelfRequest()
     var restoreShelfY: CGFloat?
@@ -641,15 +644,7 @@ final class Player: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearchF
             redraw()
             return
         }
-        if t.isDSD { strictDevice = nil }
         let direct = prefs.dop && t.isDSD
-        let strict = strictDevice != nil && !t.isDSD
-        if strict && (strictDevice != prefs.uid || !prefs.match || !prefs.exclusive || prefs.gain <= 0) {
-            pause()
-            strictDevice = nil
-            message(L("player.theDeviceVolumeOrExclusiveMode"), .warning)
-            return
-        }
         if direct, let warning = dopVolume.warning(for: prefs.uid, volume: prefs.gain) {
             pause()
             now = t
@@ -664,7 +659,7 @@ final class Player: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearchF
             confirmingDoP = true
             let accepted = confirmDoPVolume(warning)
             confirmingDoP = false
-            guard accepted, now?.id == t.id, prefs.uid == uid, usesDoP, prefs.gain > 0 else {
+            guard accepted, now?.id == t.id, prefs.uid == uid, prefs.dop, prefs.exclusive, prefs.gain > 0 else {
                 save()
                 return
             }
@@ -690,7 +685,7 @@ final class Player: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearchF
         library.playing = true
         engine.play(
             t, from: from, uid: prefs.uid, exclusive: prefs.exclusive, match: prefs.match, dop: direct,
-            options: renderOptions(t, strict: strict),
+            options: renderOptions(t),
             onStart: { [weak self] dev, rate, hog in
                 guard let s = self else { return }
                 s.starting = false
@@ -709,7 +704,6 @@ final class Player: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearchF
                 s.stopped()
                 if let err {
                     if s.prefs.dop { s.dopVolume = DoPVolumeCheck() }
-                    if strict { s.strictDevice = nil }
                     s.lastAudioError = err
                     if s.lucky.original != nil && !s.luckyAvailable(t) {
                         s.rollLucky()
@@ -727,8 +721,8 @@ final class Player: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearchF
         now = t
         // Capture the scale when the track actually starts, including gapless
         // joins. The engine releases its live state before advancing the queue.
-        if prefs.dop && !t.isDSD && !usesInteger {
-            dopVolume.pcmScale = engine.live?.gain ?? renderOptions(t, strict: false).scale(t)
+        if prefs.dop && !usesDoP && !usesInteger {
+            dopVolume.pcmScale = engine.live?.gain ?? renderOptions(t).scale(t)
         } else {
             dopVolume.pcmScale = nil
         }
@@ -856,10 +850,16 @@ final class Player: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearchF
         }
         let value = Float(max(0, min(1, v)))
         guard value != prefs.gain else { return }
+        // Integer output is selected automatically only at unity. Any new
+        // attenuation (including mute) must stop that path immediately.
+        let switchToFloat = playing && usesInteger
+        let resumeAt = switchToFloat ? elapsed : 0
+        if switchToFloat { pause() }
         prefs.gainBeforeMute = value == 0 ? prefs.gain : nil
         prefs.gain = value
         if prefs.gain == 0 { dopVolume = DoPVolumeCheck() }
         engine.volume = prefs.gain
+        if switchToFloat, let song = now { start(song, resumeAt, continuing: true) }
         save()
         if full && !mini { root.needsDisplay = true } else { bar.needsDisplay = true }
         refreshVolumePopover()

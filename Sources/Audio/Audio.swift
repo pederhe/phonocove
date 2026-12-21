@@ -56,9 +56,14 @@ private enum Hardware {
                 ? [192000, 96000, 48000] : [176400, 88200, 44100]
             return family.first { tySupports(device, $0) } ?? 0
         }
-        return track.rate
+        guard !tySupports(device, track.rate), track.rate > 0 else { return track.rate }
+        // When downsampling is unavoidable, prefer a supported integer divisor.
+        return candidateRates.last {
+            $0 >= 44100 && $0 < track.rate && track.rate.truncatingRemainder(dividingBy: $0) == 0 && tySupports(device, $0)
+        } ?? track.rate
     }
     static func message(_ code: Int32, direct: Bool = false) -> String {
+        if code == 8 { return L("signal.mismatch") }
         if code == 7 { return L("audio.playbackStoppedWhenTheConnectionFailed") }
         if direct {
             switch code {
@@ -86,12 +91,32 @@ private struct PlaybackFailure: LocalizedError {
 
 /// All public methods, properties and callbacks of AudioEngine belong to the main thread.
 /// File operations and device control never wait on each other on the render callback.
+enum ConversionReason {
+    case noCarrier, deviceGain, noInteger, busy, source, rate
+    var text: String {
+        switch self {
+        case .noCarrier: return L("signal.noCarrier")
+        case .deviceGain: return L("signal.deviceGain")
+        case .noInteger: return L("signal.noInteger")
+        case .busy: return L("signal.busy")
+        case .source: return L("signal.source")
+        case .rate: return L("signal.fixedRate")
+        }
+    }
+}
+
 struct RenderOptions {
     var integer = false
     var seconds = 0.0
     var whole = false
     var memory: UInt32 = 256
     var scale: (Track) -> Float = { _ in 1 }
+    // Explicit low-level integer/DoP requests remain strict. The player can
+    // negotiate a compatible path on the same device before output begins.
+    var automatic = false
+    var preferInteger = false
+    var allowShared = false
+    var conversion: ConversionReason?
 }
 struct LiveAudio {
     enum Mode { case floatPCM, integerPCM, dop }
@@ -100,6 +125,9 @@ struct LiveAudio {
     var transport: UInt32, underruns: UInt32, retries: Int
     var ahead: Double, target: Double, speed: Double, uptime: Double
     var gain: Float
+    var checked: UInt64 = 0
+    var mismatch = false
+    var conversion: ConversionReason?
 }
 final class AudioEngine {
     fileprivate let control = DispatchQueue(label: "com.phonocove.audio.device", qos: .userInitiated)
@@ -203,7 +231,8 @@ private final class PlaySession {
         return LiveAudio(mode: direct ? .dop : options.integer ? .integerPCM : .floatPCM, output: outputInfo,
                          transport: tyTransport(output), underruns: tyUnderruns(output),
                          retries: retries, ahead: ahead, target: targetSeconds, speed: speed,
-                         uptime: ProcessInfo.processInfo.systemUptime - launched, gain: currentGain)
+                         uptime: ProcessInfo.processInfo.systemUptime - launched, gain: currentGain,
+                         checked: tyVerifiedFrames(output), mismatch: tyMismatch(output), conversion: options.conversion)
     }
     private weak var engine: AudioEngine?
     private let control: DispatchQueue
@@ -262,6 +291,22 @@ private final class PlaySession {
     deinit { tyDestroy(output) }
     private var cancelled: Bool { tyCancelled(output) }
 
+    // Only the control queue may abandon an unopened route. A new session
+    // owns a fresh HAL object. A stop, skip or device change cancels the retry.
+    private func compatible(_ track: Track, uid: String, exclusive: Bool, match: Bool, reason: ConversionReason) {
+        guard !closed, !cancelled, !running, !uid.isEmpty else { return }
+        teardown()
+        DispatchQueue.main.async { [self] in
+            guard let engine, engine.active === self else { return }
+            var fallback = options
+            fallback.integer = false
+            fallback.conversion = reason
+            if !exclusive { fallback.allowShared = false }
+            engine.play(track, from: initialPosition, uid: uid, exclusive: exclusive, match: match,
+                        options: fallback, onStart: onStart, onEnd: onEnd)
+        }
+    }
+
     func open(_ track: Track, uid: String, exclusive: Bool, match: Bool) {
         guard !cancelled else { return }
         control.asyncAfter(deadline: startupDeadline) { [weak self] in
@@ -278,6 +323,13 @@ private final class PlaySession {
                 finish(L("audio.selectADoPCapableUSBDevice"))
                 return
             }
+            if direct && options.automatic {
+                guard let (id, _, _) = Hardware.route(uid) else { finish(Hardware.message(1, direct: true)); return }
+                if !tyCanDoP(id, track.rate / 16) {
+                    compatible(track, uid: uid, exclusive: exclusive, match: match, reason: .noCarrier)
+                    return
+                }
+            }
             // Validate the actual file on a reader thread before taking ownership
             // of the DAC. A sleeping NAS must not delay pause or application exit.
             readers.addOperation { [self] in
@@ -293,6 +345,15 @@ private final class PlaySession {
                         }
                         let code = direct ? tyOpenDoP(output, id, key, reader.rate)
                             : tyOpenInteger(output, id, key, reader.rate, UInt32(track.bits))
+                        if options.automatic && !direct && (code == 4 || code == 6) {
+                            compatible(track, uid: uid, exclusive: exclusive, match: match,
+                                       reason: code == 6 ? .deviceGain : .noInteger)
+                            return false
+                        }
+                        if code == 2 && options.allowShared && !direct {
+                            compatible(track, uid: uid, exclusive: false, match: false, reason: .busy)
+                            return false
+                        }
                         if direct && code == 4 {
                             let rate = String(format: "%g", reader.rate / 1000)
                             finish(L("audio.noCompatibleDoPIntegerCarrierAt", rate))
@@ -309,7 +370,12 @@ private final class PlaySession {
                     if ready && !cancelled { produce(track, rate: reader.rate, firstFeed: reader) }
                 } catch {
                     let reason = error.localizedDescription
-                    control.async { [self] in finish(reason) }
+                    control.async { [self] in
+                        if options.automatic && (error is IntegerUnavailable || (direct && DoPReader.needsConversion(error))) {
+                            compatible(track, uid: uid, exclusive: exclusive, match: match,
+                                       reason: direct ? .noCarrier : .source)
+                        } else { finish(reason) }
+                    }
                 }
             }
             return
@@ -320,6 +386,14 @@ private final class PlaySession {
         }
         let target = Hardware.desiredRate(for: track, device: id)
         let code = tyConfigure(output, id, key, target, exclusive, match)
+        if code == 4 && options.automatic && exclusive && match && !uid.isEmpty {
+            compatible(track, uid: uid, exclusive: true, match: false, reason: .rate)
+            return
+        }
+        if code == 2 && exclusive && options.allowShared && !uid.isEmpty {
+            compatible(track, uid: uid, exclusive: false, match: false, reason: .busy)
+            return
+        }
         guard code == 0 else {
             finish(Hardware.message(code))
             return
@@ -473,6 +547,10 @@ private final class PlaySession {
                 next.rate > 0, next.duration.isFinite, next.duration > 0,
                 next.isDSD == previous.isDSD, next.rate == previous.rate,
                 !options.integer || next.bits == previous.bits else { return nil }
+            if options.preferInteger && !options.integer && previous.path != next.path,
+               options.conversion == .source || previous.bits != next.bits || previous.format != next.format {
+                return nil
+            }
             return next
         }
     }
@@ -509,6 +587,8 @@ private final class PlaySession {
         var started = false
         var fault: String?
         var plan = BufferPlan(rate: rate, capacity: capacity)
+        var stream = firstFeed ?? Feed(self, track: track, offset: initialPosition, rate: rate)
+        defer { stream.close() }
         while !producerStopped {
             let boundary = tySubmitted(output)
             let network = tyVolumePath(track.path)
@@ -519,9 +599,6 @@ private final class PlaySession {
             if !started { DispatchQueue.main.async { [weak self] in self?.currentGain = scale } }
             setTarget(fixed > 0 ? fixed : (network ? plan.seconds : 1.25))
             do {
-                let stream = !started ? firstFeed ?? Feed(self, track: track, offset: initialPosition, rate: rate)
-                    : Feed(self, track: track, offset: 0, rate: rate)
-                defer { stream.close() }
                 try stream.prepare()
                 if started {
                     // Open the next file as soon as the current tail is buffered
@@ -585,9 +662,19 @@ private final class PlaySession {
             }
             if boundary != 0 { drain(to: boundary + 1, rate: rate) }
             guard let next = peek(after: track) else { break }
+            do {
+                if try !stream.advance(to: next) {
+                    stream.close()
+                    stream = Feed(self, track: next, offset: 0, rate: rate)
+                }
+            } catch {
+                fault = error.localizedDescription
+                break
+            }
             track = next
         }
         guard !producerStopped else { return }
+        tySeal(output)
         if started {
             drain(to: tySubmitted(output), rate: rate)
             guard !producerStopped else { return }
@@ -595,7 +682,7 @@ private final class PlaySession {
         } else if fault == nil {
             fault = L("audio.noPlayableAudioFoundCheckThe")
         }
-        let reason = fault
+        let reason = tyMismatch(output) ? Hardware.message(8) : fault
         control.async { [self] in if !tyLimited(output) { finish(reason) } }
     }
 }
@@ -625,11 +712,15 @@ final class SampleBlock {
             else { throw PlaybackFailure(L("audio.bitPerfectPlaybackInterrupted")) }
         } else if let pcm {
             if scale != 1 {
-                for i in 0..<(2 * count) { pcm[i] = max(-1, min(1, pcm[i] * scale)) }
+                for i in 0..<(2 * count) { pcm[i] *= scale }
             }
             tyPut(output, pcm, UInt32(count))
         }
     }
+}
+
+private struct IntegerUnavailable: LocalizedError {
+    var errorDescription: String? { L("audio.cantVerifyTheOriginalBitDepth") }
 }
 
 final class TrackStream {
@@ -637,6 +728,16 @@ final class TrackStream {
     private let ext: OpaquePointer?
     let helper: ExtraDecoder?
     private(set) var remaining: Int
+    private var reachedEOF = false
+    func continueCue(from previous: Track, to next: Track, rate: Double) -> Bool {
+        guard ext != nil, !reachedEOF, remaining == 0, previous.path == next.path,
+              previous.id.hasPrefix(previous.path + "#cue:"), next.id.hasPrefix(next.path + "#cue:"),
+              previous.rate == next.rate, previous.bits == next.bits,
+              next.start >= 0, next.start < 1e9, next.duration > 0, next.duration < 1e9,
+              abs(previous.start + previous.duration - next.start) < 1e-8 else { return false }
+        remaining = Int(((next.start + next.duration) * rate).rounded() - (next.start * rate).rounded())
+        return remaining > 0
+    }
     init(_ track: Track, from: Double, rate: Double, direct: Bool, integer: Bool = false) throws {
         let offset = track.start + from
         let cue = track.id.hasPrefix(track.path + "#cue:")
@@ -658,7 +759,7 @@ final class TrackStream {
             helper = nil
             guard [16,24,32].contains(track.bits),
                 let handle = tyReadOpenInteger(track.path, rate, offset, UInt32(track.bits))
-            else { throw PlaybackFailure(L("audio.cantVerifyTheOriginalBitDepth")) }
+            else { throw IntegerUnavailable() }
             ext = handle
         } else if ExtraDecoder.accepts(track.path) {
             dsd = nil
@@ -687,6 +788,7 @@ final class TrackStream {
         } else { throw PlaybackFailure(L("audio.audioFormatsDontMatch")) }
         guard n >= 0, n <= request, dsd == nil || n > 0
         else { throw SourceFailure.read }
+        reachedEOF = n == 0
         remaining = n > 0 ? remaining - n : 0
         return n
     }
@@ -747,8 +849,9 @@ extension PlaySession {
     // the reader's file cursor (a failed block can have been read in part).
     private final class Feed {
         unowned let owner: PlaySession
-        let track: Track
-        let offset: Double, rate: Double
+        private(set) var track: Track
+        private var offset: Double
+        let rate: Double
         let remote: Bool
         private var stamp: TYStamp?
         private var stream: TrackStream?
@@ -762,6 +865,18 @@ extension PlaySession {
             self.offset = offset
             self.rate = rate
             remote = tyVolumePath(track.path)
+        }
+
+        // Adjacent indices in a single PCM image share codec delay and
+        // resampler history. Keep per-track gain, queue approval and retry
+        // offsets independent. A seek, repeat or skipped index still reopens.
+        func advance(to next: Track) throws -> Bool {
+            guard let stream, stream.continueCue(from: track, to: next, rate: rate) else { return false }
+            try checkFile()
+            track = next
+            offset = 0
+            delivered = 0
+            return true
         }
 
         private func checkFile() throws {

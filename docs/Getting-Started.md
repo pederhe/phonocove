@@ -20,7 +20,7 @@ Click **Settings** at the bottom of the sidebar, choose **PhonoCove → Settings
 
 - **General** changes the appearance and language.
 - **Audio Output** selects a device and shows its signal path. Changing the device or output mode pauses playback.
-- **Playback** adjusts ReplayGain and buffering for the next playback. You can also enable Bit-Perfect PCM for the current session.
+- **Playback** adjusts ReplayGain and buffering for the next playback. Compatible PCM output is selected automatically.
 - **Library & NAS** manages music sources, scheduled scans, SMB reconnects and idle analysis. Open Curation Center under **Library maintenance**.
 - **For You** manages the AI service, automatic updates and listening preferences. Open **For You** below the sidebar search field to browse and play picks.
 - **Data & Privacy** manages the listening journal, library backups and restores. Enable MCP, choose local permissions and copy the client configuration here.
@@ -122,19 +122,27 @@ PhonoCove scans the selected folders and keeps an index on this Mac. If a share 
 
 The sidebar shows NAS status only while connecting or when folders are unavailable. If your only SMB share is disconnected, click **Retry**. If you see a count of unavailable folders, click it to review the affected sources. You can always check each folder in **Settings → Library & NAS**.
 
+## Compare album editions
+
+Choose **Analyze and Compare Editions** from the edition menu. Measurements stay local. Match songs by title, artist and similar duration. With two editions, start a loudness-matched A/B directly. With more, select two rows. Press ⌘B to switch and use **Track details** to choose specific tracks. Only **Set as preferred** changes your default.
+
+Recommendations require at least two matching, measured, non-silent integer PCM songs covering 80% of the largest edition. The suggested edition must have no runs of three same-polarity full-scale samples. Against every alternative the median paired crest difference must be at least 2 dB, two thirds of tracks must lead by at least 1 dB and median loudness may be at most 1 LU higher. Used bits and energy above 22.5 kHz are context only. These measurements cannot establish mastering provenance or listening preference.
+
 ## USB audio and DSD
 
-Click the speaker in the playback bar or choose **Settings → Audio Output**. Select your output or keep System Default. Enabling DoP turns on exclusive output. DoP selects its carrier rate automatically. The sample rate matching switch applies to PCM.
+Click the speaker in the playback bar or choose **Settings → Audio Output**. A newly selected named device starts with rate matching and prefers exclusive access. If busy it can use shared output on that same device. Existing settings and explicit access choices are preserved. System Default starts shared.
+
+When exclusive access, rate matching and unity software gain are available on a named device, compatible stereo lossless PCM automatically uses integer output. Keep your preferred volume. Lowering volume or muting during integer playback reopens the track at the current position with floating-point output. ReplayGain and A/B comparisons use floating point. Adjacent CUE tracks in one PCM image retain the system decoder and resampler state.
 
 The **Bit-Perfect** row describes the signal path on your Mac. PhonoCove cannot compare the samples received by the DAC bit for bit.
 
-- **Verified on this Mac** (green) means integer PCM or DoP passed checks for exclusive access, sample rate, physical and virtual integer formats, and gain.
-- **Original sample rate** (blue) means exclusive floating-point PCM uses the source rate with 0 dB software gain.
+- **Direct · Verified on Mac** (green) requires exclusive access, matching rate, valid physical and virtual integer formats and unity gain. Block checksums compare the decoded integer PCM or DSD payload against the Mac output callback. The panel shows the verified frame count. A mismatch stops playback. A buffer underrun invalidates continuous verification.
+- **Unverified · Original rate** (blue) indicates exclusive floating-point PCM at the source rate with 0 dB software gain. Float playback uses short fades on start and manual stop.
 - **Audio processed** (orange) means PhonoCove resampled the audio, adjusted volume or loudness, or converted DSD to PCM. The note below gives the reason.
 
 Shared output may include system mixing. If the checks are incomplete, open **Playback → Playback Diagnostics** to inspect the current virtual and physical formats. For example, Core Audio may use 32-bit float while the device uses 32-bit integer at the same sample rate. A format appears as unavailable if the driver does not report it or the active stream cannot be identified.
 
-**Remove your headphones and turn down the DAC or amplifier before enabling bit-perfect PCM or DoP.** These modes bypass the app’s volume and mute controls. Use a hardware output with adjustable volume.
+**Remove your headphones and turn down the DAC or amplifier before enabling DoP.** DoP bypasses the app’s volume and mute controls. Use a hardware output with adjustable volume.
 
 DSD plays as PCM by default. For DoP, choose a USB device explicitly, confirm that the device supports DoP, then right-click a DSD song and choose **Check DSD Passthrough**. The check is silent. Pause playback and select **DSD Passthrough (DoP)** in Audio Output when you are ready to test the device.
 
@@ -146,7 +154,7 @@ In mixed playlists, PhonoCove remembers your confirmation for the current device
 | DSD128 | 352.8 kHz |
 | DSD256 | 705.6 kHz |
 
-PhonoCove checks the carrier and integer stream formats on the Mac. Start with an uncompressed stereo DSD64 file. Check that the device displays DSD input before raising the hardware volume. Pause immediately if it keeps displaying PCM or you hear noise. Turn passthrough off to use PCM conversion.
+PhonoCove checks the carrier before starting. If a carrier is unavailable or the source requires decoding, it tries PCM conversion on the same device with software volume. A disconnect, failed safety check or unexpected change during playback stops output. With DoP, start with an uncompressed stereo DSD64 file. Check that the device displays DSD input before raising the hardware volume. Pause immediately if it keeps displaying PCM or you hear noise.
 
 ## Keep your library safe
 

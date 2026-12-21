@@ -8,17 +8,13 @@
 
 /* advanced */
 "advanced.adaptive" = "Adaptive";
-"advanced.bitPerfectModeOff" = "Bit-perfect mode off";
-"advanced.bitPerfectModeOnUseThe" = "Bit-perfect mode on · Use the amp for volume";
-"advanced.bitPerfectPCMThisSession" = "Bit-Perfect PCM (This Session)";
 "advanced.bluetooth" = "Bluetooth";
 "advanced.builtIn" = "Built-in";
 "advanced.byAlbum" = "By Album";
 "advanced.byTrack" = "By Track";
 "advanced.bypass" = "Bypass";
-"advanced.bypassedForBitPerfectAndDoP" = "Bypassed for Bit-Perfect and DoP";
+"advanced.bypassedForBitPerfectAndDoP" = "ReplayGain uses floating-point PCM. DoP bypasses it.";
 "advanced.device" = "Device    ";
-"advanced.isTheAmplifierAtMinimumVolume" = "Is the amplifier at minimum volume?";
 "advanced.lastError" = "Last error    ";
 "advanced.memoryBuffer" = "Memory Buffer";
 "advanced.memoryLimit" = "Limit to %1$@ MiB";
@@ -30,14 +26,12 @@
 "advanced.ready" = "Ready";
 "advanced.replayGain" = "ReplayGain";
 "advanced.savedChangesTakeEffectOnThe" = "Saved. Changes take effect on the next playback.";
-"advanced.selectADeviceEnableExclusiveOutput" = "Select a device, enable exclusive output and sample rate matching, then make sure audio is unmuted.";
 "advanced.session" = "Session    ";
 "advanced.source" = "Source    ";
 "advanced.steady30Seconds" = "Steady · 30 seconds";
 "advanced.thunderbolt" = "Thunderbolt";
 "advanced.phonocovePlaybackDiagnostics" = "PhonoCove · Playback Diagnostics";
 "advanced.virtual" = "Virtual";
-"advanced.volumeIsLowEnableBitPerfect" = "Volume Is Low, Enable Bit-Perfect";
 "diagnostics.path" = "Signal path    %1$@";
 "diagnostics.physicalFormat" = "Physical format    %1$@";
 "diagnostics.underruns" = "Underruns    %1$@   ·   Retries %2$@";
@@ -86,8 +80,8 @@
 "analysis.analyzeNewTracksForLoudnessAnd" = "Analyze New Tracks for Loudness and Fingerprints…";
 "analysis.analyzeTheLocalLibrary" = "Analyze the local library?";
 "analysis.audioAnalysisAndEditionComparison" = "Audio Analysis and Edition Comparison";
-"analysis.bitsUsed" = "Bits used";
-"analysis.chooseTwoAnalyzedNonSilentPCM" = "Choose two analyzed, non-silent PCM tracks and turn off bit-perfect mode.";
+"analysis.bitsUsed" = "Used bits";
+"analysis.chooseTwoAnalyzedNonSilentPCM" = "Select two analyzed, non-silent PCM tracks.";
 "analysis.comparisonStatus" = "Matched %1$@  ·  %2$@  ·  ⌘B to switch";
 "analysis.crestFactor" = "Crest factor";
 "analysis.crestFactorIndicatesDynamicHeadroomTrue" = "Crest factor indicates dynamic headroom. True peak, bit usage and upsampling are estimates. Full-scale samples may be unclipped. DSD measurements use PCM. Select two versions of a song for a level-matched comparison.";
@@ -184,7 +178,6 @@
 "audio.bitPerfectModeRequiresASpecific" = "Bit-perfect mode requires a specific device, exclusive output, sample rate matching and lossless stereo integer PCM.";
 "audio.bitPerfectPlaybackInterrupted" = "Bit-perfect playback interrupted.";
 "audio.bitPerfectPlaybackStoppedCheckExclusive" = "Bit-perfect playback stopped. Check exclusive access, integer format, mute and system volume.";
-"audio.bitPerfectWarning" = "PCM will bypass PhonoCove’s volume and loudness controls and play at full digital level. Volume may jump suddenly. Remove your headphones and turn the external amp down to minimum first. Playback stops if lossless stereo integer output can’t be verified.";
 "audio.cantOpenTheTrackCheckThe" = "Can’t open the track. Check the file, channel layout or NAS connection.";
 "audio.cantReadTheAudioCheckThe" = "Can’t read the audio. Check the file and network connection.";
 "audio.cantReadTheTrackCheckThe" = "Can’t read the track. Check the file or NAS connection, then resume playback.";
@@ -677,7 +670,7 @@
 "output.buffering" = "Buffering";
 "output.bypassedDuringPassthrough" = "Bypassed during passthrough";
 "output.bypassedUseHardwareVolume" = "Bypassed · Use hardware volume";
-"output.bypassedUseTheAmp" = "Bypassed · Use the amp";
+"output.bypassedUseTheAmp" = "Original level · 0 dB";
 "output.carrier" = " · Carrier ";
 "output.checking" = "Checking…";
 "output.checkingOutputDevice" = "Checking output device…";
@@ -689,8 +682,8 @@
 "output.disconnected" = "Disconnected";
 "output.disconnectedLabel" = " (disconnected)";
 "output.doPDSDDataPreserved" = "DoP · DSD data preserved";
-"output.doPVerifiedOnThisMacCheck" = "DoP verified on this Mac. Check that the DAC recognizes the DSD input.";
-"output.dsdIsPlayingAsPCMEnable" = "DSD is playing as PCM. Enable passthrough separately.";
+"output.doPVerifiedOnThisMacCheck" = "%1$@ DoP frames checked on this Mac. Confirm DSD on the DAC.";
+"output.dsdIsPlayingAsPCMEnable" = "DSD decoded to PCM.";
 "output.dsdPassthrough" = "DSD Passthrough";
 "output.dsdPassthroughCheck" = "DSD Passthrough Check";
 "output.dsdPassthroughDoP" = "DSD Passthrough (DoP)";
@@ -704,12 +697,12 @@
 "output.findingDevices" = "Finding devices…";
 "output.floatFormat" = "%1$@-bit float";
 "output.formatUnavailable" = "Unavailable";
-"output.hostUnconfirmed" = "Mac checks incomplete";
-"output.hostVerified" = "Verified on this Mac";
+"output.hostUnconfirmed" = "Unverified";
+"output.hostVerified" = "Direct · Verified on Mac";
 "output.howToCheckTheSignalPath" = "How to Check the Signal Path";
 "output.incompleteFormats" = "Couldn’t read both the physical and virtual formats.";
 "output.integerFormat" = "%1$@-bit integer";
-"output.integerFormatsVerifiedOnThisMac" = "Exclusive integer PCM bypasses software volume and loudness gain.";
+"output.integerFormatsVerifiedOnThisMac" = "%1$@ integer PCM frames checked at the Mac output callback.";
 "output.keepCurrentVolume" = "Keep Current Volume %1$@";
 "output.loudnessGainApplied" = "Loudness gain of %+.2f dB applied.";
 "output.matchSampleRate" = "Match Sample Rate";
@@ -717,7 +710,7 @@
 "output.noOutputYet" = "No output yet";
 "output.noTrackSelected" = "No track selected";
 "output.onlyPhonoCoveUsesThisDeviceDuring" = "Playback reserves this device. Pause to release it.";
-"output.originalRate" = "Original sample rate";
+"output.originalRate" = "Unverified · Original rate";
 "output.outputChangedCheckTheVolumeBefore" = "Output changed. Check the volume before playing.";
 "output.outputDevice" = "Output Device";
 "output.outputDeviceChangedCheckAgain" = "Output device changed. Check again.";
@@ -755,10 +748,10 @@
 "output.selectADoPCapableUSBDevice" = "Select a DoP-capable USB device directly in Audio Output.";
 "output.selectUSBAbove" = "Select a DoP-capable USB device above.";
 "output.selectedUSBDevice" = "Selected USB device";
-"output.sharedOutput" = "Shared output";
+"output.sharedOutput" = "Unverified · Shared";
 "output.sharedOutputMayIncludeSystemMixing" = "Shared output may include system mixing or volume changes.";
 "output.signalPath" = "Signal Path";
-"output.signalPathHelp" = "“Verified on this Mac” means PhonoCove checked exclusive access, sample rate, physical and virtual integer formats, and gain. PhonoCove cannot compare the samples received by the DAC bit for bit.\n\n“Original sample rate” means exclusive floating-point PCM at the source rate with 0 dB software gain. “Audio processed” indicates resampling, volume or loudness adjustment, or DSD conversion to PCM. Shared output may include system mixing.\n\nOpen Playback → Playback Diagnostics to compare virtual and physical formats. They can differ, for example 32-bit float and 32-bit integer.\n\nConfirm DoP support again after changing devices. A carrier rate alone cannot confirm DSD playback. Check the input format on the DAC. Pause immediately if it keeps displaying PCM or you hear noise.";
+"output.signalPathHelp" = "PhonoCove compares decoded PCM or DSD payloads with the Mac output buffer in blocks. It also checks access, gain, sample rate and integer formats. A buffer underrun invalidates continuity for the session. This does not verify what reaches the DAC. Confirm DSD on its display. Pause if you hear noise or the DAC shows PCM during DoP.\n\nA matching rate alone cannot verify samples. Floating-point PCM uses short fades on start and stop. Shared audio can be mixed by macOS. See Playback Diagnostics for format and buffer details.";
 "output.source" = "Source";
 "output.sourceChanged" = "Switched to %1$@ · PhonoCove volume %2$@";
 "output.startPlaybackToSeeTheActual" = "Start playback to see the actual format and sample rate.";
@@ -770,7 +763,7 @@
 "output.theSelectedDeviceIsDisconnected" = "The selected device is disconnected.";
 "output.phonocoveIsMutedDoPRemainsOff" = "PhonoCove is muted. DoP remains off.";
 "output.phonocovesSavedVolumeForThisDevice" = "PhonoCove’s saved volume for this device is higher. Remove your headphones and turn down the amp before restoring it. Playback will stay paused.";
-"output.turnOffPassthroughToPlayAs" = "Turn off passthrough to play as PCM.";
+"output.turnOffPassthroughToPlayAs" = "This track will use PCM conversion on the same output.";
 "output.unknownSourceRate" = "Unknown source rate";
 "output.unmuteBeforeEnablingPassthrough" = "Unmute before enabling passthrough.";
 "output.usbDeviceDisconnectedOrNoCompatible" = "USB device disconnected or no compatible carrier. DoP remains off.";
@@ -795,7 +788,6 @@
 "player.reconnectTheOriginalNASShareThen" = "Reconnect the original NAS share, then press Play.";
 "player.shared" = "Shared";
 "player.systemDefault" = "System Default";
-"player.theDeviceVolumeOrExclusiveMode" = "The device, volume or exclusive mode changed. Confirm bit-perfect output again.";
 "player.phonocoveIsMutedTurnDownYour" = "PhonoCove is muted. Turn down your DAC or headphone amp before unmuting and confirming passthrough.";
 "player.useYourHeadphoneAmpToAdjust" = "Use your headphone amp to adjust volume during bypass. Press Space to pause.";
 
@@ -1167,7 +1159,7 @@
 "settings.scanHint" = "Checks for new music when idle. Pauses during playback.";
 "settings.analysisHint" = "Reads entire audio files. Analyzing a NAS library can use significant network bandwidth.";
 "settings.outputHint" = "Changing the device or output mode pauses playback.";
-"settings.pcmHint" = "Bypasses app volume and ReplayGain. Use the volume control on your amplifier.";
+"settings.pcmHint" = "At unity gain on a selected device with exclusive access and rate matching, compatible lossless PCM uses integer output automatically. Changing volume or applying gain uses floating point.";
 "forYou.settings" = "Recommendation Settings";
 "forYou.local" = "Local Picks";
 "forYou.daily" = "Your Picks";
@@ -1240,3 +1232,34 @@
 "groups.remove" = "Remove Group";
 "groups.hint" = "Each group must pass. Within this group, choose all, any or exclude. Personal tags match exactly. Other fields match part of the text.";
 "groups.invalid" = "Enter at least one condition, up to 200 UTF-8 bytes per value.";
+
+"edition.advantage" = "Median paired crest factor is at least %1$@ dB higher.";
+"edition.band" = "Above 22.5 kHz";
+"edition.chooseOne" = "Select one edition to set as preferred.";
+"edition.chooseTwo" = "Select two editions with matching PCM tracks for A/B playback.";
+"edition.clean" = " Only this edition has no repeated full-scale peaks.";
+"edition.compare" = "Compare editions · %1$@";
+"edition.limited" = "Some tracks are silent, DSD or lack exact PCM data. No automatic recommendation.";
+"edition.method" = "%1$@ matched tracks. Crest and loudness are medians. Full scale counts tracks with at least three consecutive same-polarity samples at full scale. Weak energy above 22.5 kHz alone cannot prove upsampling.";
+"edition.missing" = "Analyze %1$@ more tracks locally before comparing editions. Analysis pauses during playback.";
+"edition.notComparable" = "Too few matching titles, artists and durations to recommend an edition. Use Track details to compare individual songs.";
+"edition.plateau" = "Full scale";
+"edition.prefer" = "Set as preferred";
+"edition.recommend" = "Try edition %1$@ first. %2$@";
+"edition.reopen" = "Reopen the album to compare editions.";
+"edition.results" = "View results";
+"edition.tie" = "No clear technical advantage. Choose by ear.";
+"edition.tracks" = "Track details";
+"edition.weak" = "Weak";
+"signal.autoPCM" = "Automatic PCM output";
+"signal.busy" = "Exclusive access unavailable. Using shared output.";
+"signal.deviceGain" = "Device gain or mute prevents integer output.";
+"signal.interrupted" = "Buffer ran dry %1$@ time(s). Continuous output cannot be verified.";
+"signal.mismatch" = "Playback stopped. Output samples did not match the decoded audio.";
+"signal.noCarrier" = "No compatible DoP carrier for this track.";
+"signal.noInteger" = "No compatible integer output.";
+"signal.preferExclusive" = "Prefers exclusive access. Shares this device if busy.";
+"signal.source" = "Source needs floating-point playback.";
+"signal.waiting" = "Checking the first block of audio samples…";
+
+"signal.fixedRate" = "Could not switch the device rate.";

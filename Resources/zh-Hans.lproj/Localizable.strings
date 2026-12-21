@@ -8,17 +8,13 @@
 
 /* advanced */
 "advanced.adaptive" = "自适应";
-"advanced.bitPerfectModeOff" = "已关闭原精度模式";
-"advanced.bitPerfectModeOnUseThe" = "已开启原精度模式 · 请用耳放调节音量";
-"advanced.bitPerfectPCMThisSession" = "PCM 原精度输出（本次运行）";
 "advanced.bluetooth" = "蓝牙";
 "advanced.builtIn" = "内建";
 "advanced.byAlbum" = "按专辑";
 "advanced.byTrack" = "按曲目";
 "advanced.bypass" = "旁路";
-"advanced.bypassedForBitPerfectAndDoP" = "原精度和 DoP 自动旁路";
+"advanced.bypassedForBitPerfectAndDoP" = "响度调整使用浮点 PCM，DoP 直通时不生效。";
 "advanced.device" = "输出设备  ";
-"advanced.isTheAmplifierAtMinimumVolume" = "确认耳放已调至最低？";
 "advanced.lastError" = "上次异常    ";
 "advanced.memoryBuffer" = "内存预读";
 "advanced.memoryLimit" = "上限 %1$@ MiB";
@@ -30,14 +26,12 @@
 "advanced.ready" = "待播放";
 "advanced.replayGain" = "ReplayGain 响度平衡";
 "advanced.savedChangesTakeEffectOnThe" = "已保存，下次启动播放时生效";
-"advanced.selectADeviceEnableExclusiveOutput" = "请先在音频输出中选定设备、开启独占与跟随采样率，并确认未静音。";
 "advanced.session" = "会话    ";
 "advanced.source" = "音源规格  ";
 "advanced.steady30Seconds" = "稳定 · 30 秒";
 "advanced.thunderbolt" = "雷雳";
 "advanced.phonocovePlaybackDiagnostics" = "留声湾 · 实时播放诊断";
 "advanced.virtual" = "虚拟";
-"advanced.volumeIsLowEnableBitPerfect" = "已调低，启用原精度";
 "diagnostics.path" = "信号路径  %1$@";
 "diagnostics.physicalFormat" = "物理格式  %1$@";
 "diagnostics.underruns" = "欠载    %1$@ 次   ·   重试 %2$@ 次";
@@ -86,8 +80,8 @@
 "analysis.analyzeNewTracksForLoudnessAnd" = "分析未测歌曲 · 响度与指纹…";
 "analysis.analyzeTheLocalLibrary" = "分析本地曲库？";
 "analysis.audioAnalysisAndEditionComparison" = "音频分析与版本对比";
-"analysis.bitsUsed" = "用位";
-"analysis.chooseTwoAnalyzedNonSilentPCM" = "请选择两首已分析的非静音 PCM，并关闭原精度模式";
+"analysis.bitsUsed" = "有效用位";
+"analysis.chooseTwoAnalyzedNonSilentPCM" = "请选择两首已分析的非静音 PCM 曲目。";
 "analysis.comparisonStatus" = "等响 %1$@  ·  %2$@  ·  ⌘B 切换";
 "analysis.crestFactor" = "峰均比";
 "analysis.crestFactorIndicatesDynamicHeadroomTrue" = "峰均比反映动态余量。真峰值、有效用位和升频提示均为估算，满幅样本不一定削波。DSD 指标基于转 PCM。选择两首同曲可等响试听。";
@@ -184,7 +178,6 @@
 "audio.bitPerfectModeRequiresASpecific" = "原精度模式需要指定设备、独占、跟随采样率和双声道整数无损音源。";
 "audio.bitPerfectPlaybackInterrupted" = "原精度传输中断。";
 "audio.bitPerfectPlaybackStoppedCheckExclusive" = "设备未通过原精度检查，请检查独占、整数格式、静音和系统音量。已停止。";
-"audio.bitPerfectWarning" = "PCM 将绕过留声湾音量和响度调整，按原始数字电平输出，音量可能突然变大。请摘下耳机，先将外置耳放调至最低。仅支持可验证的双声道整数无损格式，检查失败将停止播放。";
 "audio.cantOpenTheTrackCheckThe" = "无法打开歌曲。请检查文件、声道格式或 NAS 连接。";
 "audio.cantReadTheAudioCheckThe" = "音频读取失败，请检查文件和网络连接。";
 "audio.cantReadTheTrackCheckThe" = "暂时无法读取歌曲。请检查文件或 NAS 连接，恢复后可继续播放。";
@@ -677,7 +670,7 @@
 "output.buffering" = "正在缓冲";
 "output.bypassedDuringPassthrough" = "直通时旁路";
 "output.bypassedUseHardwareVolume" = "已旁路 · 请用硬件调节";
-"output.bypassedUseTheAmp" = "已旁路 · 请用耳放调节";
+"output.bypassedUseTheAmp" = "原始电平 · 0 dB";
 "output.carrier" = " · 载波 ";
 "output.checking" = "正在核对";
 "output.checkingOutputDevice" = "正在检查输出设备…";
@@ -689,8 +682,8 @@
 "output.disconnected" = "未连接";
 "output.disconnectedLabel" = "（未连接）";
 "output.doPDSDDataPreserved" = "DoP 封装 · 保留 DSD 数据";
-"output.doPVerifiedOnThisMacCheck" = "主机已校验 DoP 格式。请确认设备识别到 DSD 输入。";
-"output.dsdIsPlayingAsPCMEnable" = "当前已将 DSD 解码为 PCM。直通需单独开启。";
+"output.doPVerifiedOnThisMacCheck" = "已在主机核对 %1$@ 帧 DoP 数据。请确认 DAC 显示 DSD。";
+"output.dsdIsPlayingAsPCMEnable" = "DSD 已转换为 PCM。";
 "output.dsdPassthrough" = "DSD 直通";
 "output.dsdPassthroughCheck" = "DSD 直通检查";
 "output.dsdPassthroughDoP" = "DSD 直通（DoP）";
@@ -704,12 +697,12 @@
 "output.findingDevices" = "正在查找设备…";
 "output.floatFormat" = "%1$@ 位浮点";
 "output.formatUnavailable" = "未获取";
-"output.hostUnconfirmed" = "主机端未确认";
-"output.hostVerified" = "主机端已校验";
+"output.hostUnconfirmed" = "未验证";
+"output.hostVerified" = "原音直出 · 主机已校验";
 "output.howToCheckTheSignalPath" = "如何核对音频信号路径";
 "output.incompleteFormats" = "未获取完整的物理和虚拟格式。";
 "output.integerFormat" = "%1$@ 位整数";
-"output.integerFormatsVerifiedOnThisMac" = "独占整数 PCM，已旁路软件音量和响度增益。";
+"output.integerFormatsVerifiedOnThisMac" = "已在主机输出回调核对 %1$@ 帧整数 PCM。";
 "output.keepCurrentVolume" = "保持当前音量 %1$@";
 "output.loudnessGainApplied" = "已应用响度增益 %+.2f dB。";
 "output.matchSampleRate" = "跟随歌曲采样率";
@@ -717,7 +710,7 @@
 "output.noOutputYet" = "尚未输出";
 "output.noTrackSelected" = "未选择歌曲";
 "output.onlyPhonoCoveUsesThisDeviceDuring" = "播放时仅留声湾可使用此设备，暂停后释放。";
-"output.originalRate" = "原始采样率输出";
+"output.originalRate" = "未验证 · 原始采样率";
 "output.outputChangedCheckTheVolumeBefore" = "输出已更改，请检查音量后再播放。";
 "output.outputDevice" = "输出设备";
 "output.outputDeviceChangedCheckAgain" = "输出设备已切换，请重新检查。";
@@ -755,10 +748,10 @@
 "output.selectADoPCapableUSBDevice" = "请在音频输出中直接选中支持 DoP 的 USB 设备。";
 "output.selectUSBAbove" = "请在上方直接选中支持 DoP 的 USB 设备。";
 "output.selectedUSBDevice" = "所选 USB 设备";
-"output.sharedOutput" = "共享输出";
+"output.sharedOutput" = "未验证 · 共享输出";
 "output.sharedOutputMayIncludeSystemMixing" = "共享输出可能经过系统混音或音量处理。";
 "output.signalPath" = "信号路径";
-"output.signalPathHelp" = "「主机端已校验」表示留声湾已核对独占权、采样率、物理和虚拟整数格式以及增益。留声湾无法逐位回读 DAC 收到的样本，因此这些检查只覆盖 Mac 端。\n\n「原始采样率输出」表示独占浮点 PCM 使用音源采样率，软件增益为 0 dB。「音频已处理」表示发生了重采样、音量或响度调整，或 DSD 转 PCM。共享输出还可能经过系统混音。\n\n在「播放 → 实时播放诊断」查看 Core Audio 的虚拟格式和设备的物理格式。两者可以不同，例如 32 位浮点和 32 位整数。\n\n切换设备后需重新确认 DoP 支持。载波采样率本身不能证明直通。请核对 DAC 的输入格式，若持续显示 PCM 或有杂音，请立即暂停。";
+"output.signalPathHelp" = "播放器按块比对解码数据与 Mac 输出回调中的整数 PCM 或 DSD 数据，同时检查独占、增益、采样率和整数格式。缓冲欠载后，本次播放的连续性无法确认。校验止于主机。使用 DoP 时请核对 DAC 的 DSD 指示，如出现噪声或持续显示 PCM 请立即暂停。\n\n采样率相同不能证明样本一致。浮点 PCM 启停时有短淡入淡出，共享输出可能经过系统混音。可在实时播放诊断中查看格式和缓冲情况。";
 "output.source" = "源文件";
 "output.sourceChanged" = "已切换到%1$@ · 留声湾音量 %2$@";
 "output.startPlaybackToSeeTheActual" = "播放后可查看实际传输格式和采样率。";
@@ -770,7 +763,7 @@
 "output.theSelectedDeviceIsDisconnected" = "所选设备未连接。";
 "output.phonocoveIsMutedDoPRemainsOff" = "留声湾已静音，未开启 DoP。";
 "output.phonocovesSavedVolumeForThisDevice" = "这台设备上次的留声湾音量更高。若要恢复，请先摘下耳机并调低耳放音量。切换后保持暂停。";
-"output.turnOffPassthroughToPlayAs" = "可关闭直通后转为 PCM 播放。";
+"output.turnOffPassthroughToPlayAs" = "播放此曲时会尝试在同一设备上转为 PCM。";
 "output.unknownSourceRate" = "源采样率未知";
 "output.unmuteBeforeEnablingPassthrough" = "已静音，暂不可直通。";
 "output.usbDeviceDisconnectedOrNoCompatible" = "USB 设备已断开或载波不可用，未开启 DoP。";
@@ -795,7 +788,6 @@
 "player.reconnectTheOriginalNASShareThen" = "请重新连接原来的 NAS 共享，再按播放。";
 "player.shared" = "共享";
 "player.systemDefault" = "系统默认";
-"player.theDeviceVolumeOrExclusiveMode" = "设备、音量或独占状态已变化，请重新确认原精度输出。";
 "player.phonocoveIsMutedTurnDownYour" = "留声湾已静音。请先调低小尾巴或耳放的音量，再取消静音并确认直通。";
 "player.useYourHeadphoneAmpToAdjust" = "旁路时请用耳放调节音量，按空格可暂停。";
 
@@ -1167,7 +1159,7 @@
 "settings.scanHint" = "空闲时检查新音乐，播放期间暂停。";
 "settings.analysisHint" = "需要读取完整音频，分析 NAS 曲库可能产生较大流量。";
 "settings.outputHint" = "更改设备或输出模式会暂停播放。";
-"settings.pcmHint" = "绕过应用音量和 ReplayGain，请使用耳放调节音量。";
+"settings.pcmHint" = "指定设备独占并跟随采样率时，软件增益为 0 dB 的兼容无损音源自动使用整数输出。调低音量或使用响度调整时保留浮点处理。";
 "forYou.settings" = "推荐设置";
 "forYou.local" = "本地精选";
 "forYou.daily" = "为你精选";
@@ -1240,3 +1232,34 @@
 "groups.remove" = "移除条件组";
 "groups.hint" = "各组之间需全部满足。组内可选择全部满足、任意满足或排除。个人标签按完整标签匹配，其余字段按包含文字匹配。";
 "groups.invalid" = "请至少填一项条件，每项最多 200 个 UTF-8 字节。";
+
+"edition.advantage" = "同曲峰均比差值的中位数至少高 %1$@ dB。";
+"edition.band" = "22.5 kHz 以上";
+"edition.chooseOne" = "请选择一个版本作为首选。";
+"edition.chooseTwo" = "请选择有匹配 PCM 曲目的两个版本。";
+"edition.clean" = "仅此版未检测到连续满幅。";
+"edition.compare" = "版本对比 · %1$@";
+"edition.limited" = "部分曲目为静音、DSD 或无法核验整数 PCM，仅供参考。";
+"edition.method" = "匹配 %1$@ 首。峰均比与响度取中位数。连续满幅统计同向满幅至少 3 个样本的曲目数。高频偏弱无法单独证明升频。";
+"edition.missing" = "还需在本机分析 %1$@ 首曲目。播放时分析会暂停。";
+"edition.notComparable" = "匹配曲目不足，暂不推荐。可在逐曲详情中选择曲目试听。";
+"edition.plateau" = "连续满幅";
+"edition.prefer" = "设为首选";
+"edition.recommend" = "建议先听第 %1$@ 版。%2$@";
+"edition.reopen" = "请重新打开专辑查看对比。";
+"edition.results" = "查看对比";
+"edition.tie" = "各有特点，建议等响试听后选择。";
+"edition.tracks" = "逐曲详情";
+"edition.weak" = "偏弱";
+"signal.autoPCM" = "自动选择 PCM 输出";
+"signal.busy" = "无法独占，已在同一设备上共享输出。";
+"signal.deviceGain" = "设备音量或静音状态不满足整数输出条件。";
+"signal.interrupted" = "本次缓冲欠载 %1$@ 次，无法确认连续输出。";
+"signal.mismatch" = "输出样本与解码数据不一致，已停止播放。";
+"signal.noCarrier" = "当前音源与设备没有匹配的 DoP 载波。";
+"signal.noInteger" = "设备不支持匹配的整数格式。";
+"signal.preferExclusive" = "优先独占，设备占用时尝试共享输出。";
+"signal.source" = "该音源需通过浮点路径播放。";
+"signal.waiting" = "正在核对首组音频样本…";
+
+"signal.fixedRate" = "设备未能切换采样率。";

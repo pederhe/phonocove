@@ -81,6 +81,9 @@
             change(devicePicker, 2)
             precondition(prefs.uid == device.uid && dop.isEnabled)
             let exclusive = controls(NSButton.self).first { $0.title == L("output.exclusiveOutput") }!
+            precondition(prefs.exclusive && prefs.automaticExclusive == true && prefs.match)
+            exclusive.performClick(nil)
+            precondition(!prefs.exclusive && prefs.automaticExclusive == false)
             exclusive.performClick(nil)
             precondition(prefs.exclusive && !prefs.dop)
             change(devicePicker, 0)
@@ -291,11 +294,8 @@
             precondition(abs(abs(prefs.gain - 0.5) - 0.01) < 0.0001)
             panel.removeFromSuperview()
             gain(CGFloat(initial))
-            strictDevice = prefs.uid
-            snap("volume-bypass", bar)
-            precondition(volumeLocked && bar.wheel == nil && !bar.hits.contains { $0.drag != nil })
-            strictDevice = nil
-            print("Drag, scroll, mute, device-specific restore, vertical slider and PCM lock passed")
+            precondition(!volumeLocked)
+            print("Drag, scroll, mute, device-specific restore and vertical slider passed")
         }
 
         func testing() -> Bool {
@@ -334,6 +334,13 @@
                 print("Verified language", expected)
             }
             checkAlbums()
+            if let fixture = env["CHECK_FIDELITY"] {
+                delay(0.3) {
+                    try! self.checkFidelity(fixture, snap: snap)
+                    NSApp.terminate(nil)
+                }
+                return true
+            }
             precondition(section == recommendationsSection && currentStation == nil)
             precondition(demoRoot == homeDir.appendingPathComponent("留声湾试听", isDirectory: true))
             if env["CHECK_IMPORT_TIP"] != nil {
@@ -543,7 +550,7 @@
                     profiles.exclusive = true
                     profiles.dop = true
                     profiles.switchOutput(to: "test.phones", name: "移动耳机")
-                    precondition(!profiles.dop && !profiles.exclusive && profiles.match && profiles.gain == 0.25)
+                    precondition(!profiles.dop && profiles.exclusive && profiles.automaticExclusive == true && profiles.match && profiles.gain == 0.25)
                     profiles = try! JSONDecoder().decode(Settings.self, from: JSONEncoder().encode(profiles))
                     var safe = profiles
                     safe.switchOutput(to: "test.dx5", name: "DX5 II")
@@ -590,7 +597,8 @@
                         let info = TYOutputInfo(physical: physical, virtualFormat: client, hogKnown: true,
                                                 exclusive: exclusive, carrierVerified: mode != .floatPCM && exclusive)
                         return LiveAudio(mode: mode, output: info, transport: kAudioDeviceTransportTypeUSB,
-                                         underruns: 0, retries: 0, ahead: 2.55, target: 2.5, speed: 52.4, uptime: 214, gain: 1)
+                                         underruns: 0, retries: 0, ahead: 2.55, target: 2.5, speed: 52.4, uptime: 214, gain: 1,
+                                         checked: mode == .floatPCM ? 0 : 123456)
                     }
                     var live: LiveAudio?
                     func panel(_ file: String) {
@@ -631,7 +639,7 @@
                     live?.gain = 1
                     precondition(path().verification == .originalRate && path().stream.contains(L("output.integerFormat", 32)))
                     precondition(path().processing.contains(L("output.32BitFloat")) && path().note == L("output.sampleRateMatchedAt0DB"))
-                    precondition(path().verification.label == (AppLanguage.current == .english ? "Original sample rate" : "原始采样率输出"))
+                    precondition(path().verification.label == L("output.originalRate"))
                     panel("pcm-matched")
                     let diagnostics = DiagnosticPanel()
                     snap("pcm-diagnostics", diagnostics.preview(self, live: live!))
@@ -649,12 +657,22 @@
                     live = snapshot(.floatPCM)
                     live?.output?.hogKnown = false
                     precondition(path().verification == .unknown)
-                    self.prefs.gain = 0.25
+                    self.prefs.gain = 1
                     live = snapshot(.integerPCM)
                     precondition(path().verification == .verified && path().bypass)
                     panel("pcm-integer")
+                    live?.checked = 0
+                    precondition(path().verification == .checking)
+                    live?.checked = 256
+                    live?.underruns = 1
+                    precondition(path().verification == .unknown && path().note.contains("1"))
+                    live?.underruns = 0
+                    live?.mismatch = true
+                    precondition(path().verification == .unknown && path().note == L("signal.mismatch"))
+                    live?.mismatch = false
                     live?.output?.carrierVerified = false
                     precondition(path().verification == .unknown)
+                    self.prefs.gain = 0.25
                     self.now = t
                     self.prefs.dop = true
                     let persisted = try! JSONDecoder().decode(Settings.self, from: JSONEncoder().encode(self.prefs))

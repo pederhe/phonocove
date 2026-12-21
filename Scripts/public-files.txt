@@ -62,6 +62,7 @@ text Sources/Library/CurationChanges.swift
 text Sources/Library/CurationQueries.swift
 text Sources/Library/DiscoveryQueries.swift
 text Sources/Library/DiscoveryRules.swift
+text Sources/Library/EditionComparison.swift
 text Sources/Library/Library.swift
 text Sources/Library/MusicQueries.swift
 text Sources/Library/NAS.swift
@@ -85,6 +86,7 @@ text Sources/UI/CategoryEditor.swift
 text Sources/UI/CategoryView.swift
 text Sources/UI/CurationWindow.swift
 text Sources/UI/Drawing.swift
+text Sources/UI/EditionPanel.swift
 text Sources/UI/LibraryTools.swift
 text Sources/UI/ListeningMenu.swift
 text Sources/UI/LuckyView.swift
@@ -106,6 +108,7 @@ text Tests/Bench/CategoryTests.swift
 text Tests/Bench/CollectionTests.swift
 text Tests/Bench/CurationTests.swift
 text Tests/Bench/DiscoveryTests.swift
+text Tests/Bench/FidelityTests.swift
 text Tests/Bench/LuckyTests.swift
 text Tests/Bench/MusicTests.swift
 text Tests/Bench/PerformanceTest.swift

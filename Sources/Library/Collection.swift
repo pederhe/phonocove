@@ -28,6 +28,7 @@ struct Measurement: Codable {
     var clipped: Int, usedBits: Int, highBand: Double
     var energy: [Int: Double]
     var exact: Bool
+    var plateaus: Int?
 }
 
 struct RecordShelf: Codable {
@@ -245,6 +246,7 @@ extension RecordShelf {
             guard key(id), m.fileHash.count == 64, m.audioHash.count == 64,
                   (m.audioHash + m.fileHash).allSatisfy(\.isHexDigit), (-120...100).contains(m.peak),
                   (-120...100).contains(m.lufs), (0...32).contains(m.usedBits), m.clipped >= 0,
+                  (0...m.clipped / 3).contains(m.plateaus ?? 0),
                   m.energy.allSatisfy({ (-700...200).contains($0.key) && (0...1e12).contains($0.value) }) else { return false }
         }
         return true
