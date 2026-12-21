@@ -5,9 +5,13 @@
     extension Player {
         private func checkSidebarMenus() {
             let screen = R(x: -1440, y: -150, width: 1440, height: 850)
-            let nas = sourceMenu()
-            nas.insertItem(withTitle: "example.local/music · 已连接", action: nil, keyEquivalent: "", at: 1)
-            for menu in [nas, libraryTools()] {
+            let sources = sourceMenu()
+            precondition(sources.items.map { $0.isSeparatorItem ? "-" : $0.title } == [
+                L("menu.addMusic"), L("menu.addNASFolder"), "-", L("menu.addDemoTracksLabel"), "-", L("menu.manageSources")
+            ])
+            let open = NSApp.mainMenu!.items[1].submenu!.item(withTitle: L("menu.addMusic"))!
+            precondition(open.keyEquivalent == "o" && open.keyEquivalentModifierMask == .command)
+            for menu in [sources, libraryTools()] {
                 menu.update()
                 let size = menu.size
                 precondition(size.width > 0 && size.height > 100)
@@ -88,6 +92,14 @@
             snap("settings-general-dark", content)
             precondition(prefs.style == 2)
             precondition(styles.filter { $0.state == .on }.map(\.title) == [L("menu.dark")])
+            library.hide(library.tracks[0])
+            let manage = sourceMenu().item(withTitle: L("menu.manageSources")) as! MenuAction
+            manage.activate()
+            precondition(settings.pane == .library && library.hiddenCount == 1)
+            let restore = controls(NSButton.self).first { $0.title == L("menu.restoreHiddenSongs", 1) }!
+            restore.performClick(nil)
+            precondition(library.hiddenCount == 0 && library.tracks.count == 3)
+            select(.general)
             select(.library)
             precondition(curationOffer == nil && curationWindow == nil)
             let openCenter = controls(NSButton.self).first { $0.title == L("action.open") }!
@@ -336,7 +348,8 @@
                 wait({ !self.library.scanning }) {
                     precondition(self.curationOffer == nil && !defaults.bool(forKey: key))
                     self.add([music])
-                    wait({ !self.library.scanning && self.catalog.display.count == 3 }) {
+                    wait({ !self.library.scanning && self.catalog.byID.entries.count == 3 }) {
+                        precondition(self.section == recommendationsSection && self.now == nil)
                         precondition(self.curationOffer == .visible && defaults.bool(forKey: key))
                         snap("navigation-import")
                         precondition(self.curationWindow == nil && self.musicBridge == nil)
@@ -359,7 +372,8 @@
             }
             if env["CHECK_SETTINGS"] != nil {
                 demo()
-                wait({ self.catalog.display.count == 3 && !self.library.scanning }) {
+                wait({ self.catalog.byID.entries.count == 3 && !self.library.scanning }) {
+                    precondition(self.section == recommendationsSection)
                     self.checkSettings(snap)
                     NSApp.terminate(nil)
                 }
@@ -812,9 +826,18 @@
                 snap("empty")
                 precondition(self.section == recommendationsSection && self.music.task == nil && !self.playing)
                 precondition(self.root.hits.contains { $0.tip == L("forYou.settings") })
+                precondition(self.side.hits.filter { $0.tip == L("browse.addMusic") }.count == 1)
+                precondition(!self.bar.hits.contains { $0.tip == L("browse.addMusic") })
+                self.toggle()
+                precondition(self.window.attachedSheet == nil && !self.playing && self.now == nil)
                 let demoButton = self.page.hits.first { $0.tip.contains(L("browse.addLocalDemoTracksWithoutStarting")) }!
                 demoButton.click()
-                wait({ self.catalog.display.count == 3 && !self.library.scanning }) {
+                wait({ self.catalog.byID.entries.count == 3 && !self.library.scanning }) {
+                    precondition(self.section == recommendationsSection && self.now == nil && self.queue.isEmpty)
+                    self.navigate(1)
+                    wait({ self.catalog.display.count == 3 }, checkAlbumWall)
+                }
+                func checkAlbumWall() {
                     self.feedback.dismiss()
                     for t in self.library.tracks { _ = self.art(t) }
                     delay(0.35) {
@@ -830,6 +853,7 @@
                         self.now = t
                         self.position = 3.2
                         self.like(t)
+                        self.feedback.dismiss()
                         self.viewAlbum(self.catalog.albums.first { $0.first.id == t.id }!)
                         let title = self.albumTitleField
                         let info = self.albumInfoField
@@ -855,6 +879,7 @@
                         wait({ self.catalog.tree.count >= 4 }) {
                             precondition(title.isHidden && info.isHidden)
                             snap("folder")
+                            precondition(!self.folders.hits.contains { $0.tip == L("browse.addMusic") })
                             let folderButton = self.folders.hits.first { $0.tip == parent(t.path) }!
                             folderButton.click()
                             wait({ self.catalog.display.count == 1 }) {
@@ -863,6 +888,10 @@
                                 self.prefs.exclusive = previousExclusive
                                 self.toggleFull()
                                 snap("listening")
+                                self.nasNotice = .disconnected("/Volumes/Mock")
+                                snap("listening-offline")
+                                precondition(self.root.hits.contains { $0.tip == L("network.retryConnectionNow") })
+                                self.updateNASStatus()
                                 precondition(self.root.wheel != nil && !self.root.hits.contains { $0.drag != nil })
                                 self.toggleMini()
                                 snap("mini")

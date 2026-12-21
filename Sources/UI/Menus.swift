@@ -1,10 +1,6 @@
 import Cocoa
 
 extension Player {
-    func sources(at rect: R? = nil) {
-        sourceMenu().show(relativeTo: rect, in: root)
-    }
-
     func sourceMenu() -> NSMenu {
         let menu = NSMenu()
         menu.option(L("menu.addMusic")) { self.addFiles() }
@@ -13,34 +9,10 @@ extension Player {
         } else {
             menu.option(L("menu.addNASFolder")) { self.addNAS() }
         }
-        menu.option(L("menu.nasAndAutoRefresh") + "…") { self.showSettings(.library) }
+        menu.sep()
         menu.option(L("menu.addDemoTracksLabel")) { self.demo() }
-
-        if library.scanning || !library.roots.isEmpty {
-            menu.sep()
-            if library.scanning {
-                menu.option(L("menu.stopScan")) { self.library.cancel() }
-            } else {
-                menu.option(L("menu.refreshLibrary")) { self.library.refresh() }
-            }
-        }
-        if !library.roots.isEmpty {
-            let removal = NSMenu()
-            for path in library.roots {
-                let title = (path as NSString).abbreviatingWithTildeInPath
-                let offline = library.offline.contains(path) ? L("menu.offline") : ""
-                let item = removal.option(title + offline) { self.removeSource(path) }
-                item.toolTip = path
-            }
-            menu.sub(L("menu.removeMusicSourceLabel"), removal)
-        }
-        if library.hiddenCount > 0 {
-            menu.sep()
-            menu.option(L("menu.restoreHiddenSongs", library.hiddenCount)) {
-                self.library.restoreHidden()
-                self.message(L("menu.hiddenSongsRestored"))
-            }
-        }
+        menu.sep()
+        menu.option(L("menu.manageSources")) { self.showSettings(.library) }
         return menu
     }
 

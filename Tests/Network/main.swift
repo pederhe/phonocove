@@ -70,6 +70,27 @@ private func identityChecks() throws {
     precondition(older.pending == [volume])
 }
 
+private func noticeChecks() {
+    let share = "/Volumes/Archive", other = "/Volumes/Archive-1"
+    let roots = [share + "/A", share + "/B", other + "/C", "/Music"]
+    var options = NASOptions()
+    let absent = NAS.Mounts()
+    let online = NAS.Mounts(shares: [share: primary])
+    precondition(options.notice(roots: roots, offline: ["/Music"], in: absent) == nil)
+    options.shares = [share: primary]
+    precondition(options.notice(roots: roots, offline: ["/Music"], in: online) == nil)
+    precondition(options.notice(roots: roots, offline: [], in: absent) == .disconnected(share))
+    precondition(options.notice(roots: roots, offline: [roots[1]], in: online) == .unavailable(1))
+    precondition(options.notice(roots: roots, offline: [], in: NAS.Mounts(readable: false)) == .unavailable(2))
+    precondition(options.notice(roots: roots, offline: [], in: NAS.Mounts(shares: [share: secondary])) == .unavailable(2))
+    options.pending.insert(other)
+    precondition(options.notice(roots: roots, offline: [], in: online) == .unavailable(1))
+    options.pending.remove(other)
+    options.shares[other] = secondary
+    precondition(options.notice(roots: roots, offline: [roots[0], "/Music"], in: online) == .unavailable(2))
+    precondition(options.notice(roots: roots, offline: [roots[0]], in: absent) == .unavailable(3))
+}
+
 private func schedulerChecks() {
     var plan = NASMaintenance()
     let root = "/Volumes/Archive"
@@ -136,6 +157,8 @@ private extension Library {
         NAS.mock = NAS.Mounts()
         checkMaintenance()
         precondition(NAS.attempts.isEmpty)
+        var transitions: [Bool] = []
+        connectionChanged = { [unowned self] in transitions.append(self.reconnecting) }
         maintenance.retries.removeAll()
         playing = true
         checkMaintenance()
@@ -144,12 +167,15 @@ private extension Library {
         checkMaintenance()
         precondition(NAS.attempts == [primary] && reconnecting)
         pump { !reconnecting }
+        precondition(transitions == [true, false])
         checkMaintenance()
         precondition(NAS.attempts == [primary] && tracks.count == 1)
         // A different mountpoint must not be appended to selected roots.
         retryNAS(path)
         NAS.mock = NAS.Mounts(shares: [path + "-1": primary])
         pump { !reconnecting }
+        precondition(transitions == [true, false, true, false])
+        connectionChanged = nil
         precondition(roots == [path] && !canAccess(song.path) && tracks.count == 1)
         try fixture().write(to: song)
         NAS.mock = online
@@ -166,6 +192,7 @@ private extension Library {
         checkMaintenance()
         pump { !scanning }
         precondition(offline.isEmpty && tracks.count == 1 && canAccess(song.path))
+        precondition(network.notice(roots: roots, offline: offline, in: NAS.mock) == nil)
         maintenance.dueRefresh = .distantPast
         checkMaintenance()
         precondition(scanning && automaticScan)
@@ -205,6 +232,7 @@ private func fixture() -> Data {
     return file
 }
 try identityChecks()
+noticeChecks()
 schedulerChecks()
 let test = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true).standardizedFileURL.resolvingSymlinksInPath()
 precondition(test.lastPathComponent.hasPrefix("phonocove-network."))
@@ -216,5 +244,5 @@ try FileManager.default.createDirectory(at: trash, withIntermediateDirectories: 
 try fixture().write(to: trash.appendingPathComponent("deleted.wav"))
 let library = Library(directory: test.appendingPathComponent("state"))
 try library.exerciseNetwork(volume)
-print("NAS tests passed: identity, provisional migration, path conflicts, backoff, idle refresh, interrupt, offline cache, opt-in and removal. No real mounts.")
+print("NAS tests passed: notices, reconnect transitions, identity, provisional migration, path conflicts, backoff, idle refresh, interrupt, offline cache, opt-in and removal. No real mounts.")
 #endif

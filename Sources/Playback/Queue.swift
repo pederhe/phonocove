@@ -25,16 +25,17 @@ extension Player {
         let positions = Dictionary(uniqueKeysWithValues: indices.enumerated().map { ($0.element,$0.offset) })
         prefs.visited = visited.compactMap { positions[$0] }
     }
-    func prepareQueue(_ list: [Track], at: Int) {
+    // Only an explicitly selected song should be pinned to the front.
+    func prepareQueue(_ list: [Track], at: Int? = nil) {
         prefs.visited = nil
         prefs.priorityCount = nil
         var order = Array(list.indices)
         if prefs.shuffle {
-            order.remove(at: at)
+            if let at { order.remove(at: at) }
             order.shuffle()
-            order.insert(at, at: 0)
+            if let at { order.insert(at, at: 0) }
         }
-        cursor = prefs.shuffle ? 0 : at
+        cursor = prefs.shuffle ? 0 : (at ?? 0)
         setQueue(order.map { list[$0] }, order: order)
     }
     func toggleShuffle() {

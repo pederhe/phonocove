@@ -285,13 +285,11 @@
 "browse.editionCount" = "Editions · %1$@";
 "browse.expand" = "Expand";
 "browse.fileFormat" = "File Format";
-"browse.libraryAndSources" = "Library and Sources";
 "browse.manageArtist" = "Manage Artist";
 "browse.manageNASShares" = "Manage NAS Shares";
 "browse.moreOptions" = "More Options";
 "browse.musicSources" = "Music Sources";
 "browse.myMusic" = "My Music";
-"browse.nasLibrary" = "NAS Library";
 "browse.newPlaylist" = "New Playlist";
 "browse.noMatchesAdjustTheQualityFilter" = "No matches. Adjust the quality filter or search terms.";
 "browse.noMusicFoundFor" = "No music found for “%1$@”";
@@ -563,7 +561,7 @@
 "menu.deletePlaylist" = "Delete Playlist…";
 "menu.deletePlaylistConfirmation" = "Delete playlist “%1$@”?";
 "menu.deletePlaylistLabel" = "Delete Playlist";
-"menu.demoTracksAddedOpenAnAlbum" = "Demo tracks added. Open an album to see its songs.";
+"menu.demoTracksAdded" = "Demo tracks added to your library.";
 "menu.edit" = "Edit";
 "menu.editEditionInfo" = "Edit Edition Info…";
 "menu.editSmartPlaylist" = "Edit Smart Playlist…";
@@ -587,13 +585,12 @@
 "menu.moveDown" = "Move Down";
 "menu.moveUp" = "Move Up";
 "menu.musicSourceUnavailableReconnectAndRefresh" = "Music source unavailable. Reconnect and refresh the library.";
-"menu.nasAndAutoRefresh" = "NAS and Auto-Refresh";
+"menu.manageSources" = "Manage Music Sources…";
 "menu.newPlaylist" = "New Playlist…";
 "menu.newPlaylistLabel" = "New Playlist…";
 "menu.newSmartPlaylist" = "New Smart Playlist…";
 "menu.nextTrack" = "Next Track";
 "menu.nowPlaying" = "Now Playing";
-"menu.offline" = "  ·  Offline";
 "menu.paste" = "Paste";
 "menu.pause" = "Pause";
 "menu.playNext" = "Play Next";
@@ -608,7 +605,6 @@
 "menu.removeFromQueue" = "Remove from Queue";
 "menu.removeFromThisPlaylist" = "Remove from This Playlist";
 "menu.removeMusicSource" = "Remove music source?";
-"menu.removeMusicSourceLabel" = "Remove Music Source";
 "menu.removeSource" = "Remove Source";
 "menu.removeSourceWarning" = "%1$@\n\nThis removes the source from the library. Files on your Mac and NAS will stay intact.";
 "menu.removedFrom" = "Removed from “%1$@”";
@@ -638,7 +634,6 @@
 "menu.yourSongsWillStayInThe" = "Your songs will stay in the library and in their original folders.";
 
 /* network */
-"network.addFolder" = "Add Folder…";
 "network.addressPlaceholder" = "smb://storage.example/share/folder";
 "network.alreadyConnectedInFinderChooseA" = "Already connected in Finder? Choose a folder. You can also enter an SMB address, then select a folder to add. Enter your credentials in the system sign-in dialog.";
 "network.anotherShareIsUsingThisMount" = "Another share is using this mount point. Check the original music source.";
@@ -648,8 +643,10 @@
 "network.chooseTheFolderAgain" = "Choose the folder again";
 "network.connectInFinder" = "Connect in Finder";
 "network.connected" = "Connected";
-"network.connectedCount" = "Shares connected · %1$@/%2$@";
-"network.connecting" = "Connecting…";
+"network.disconnected" = "NAS offline";
+"network.retry" = "Retry";
+"network.oneUnavailable" = "1 NAS folder offline";
+"network.foldersUnavailable" = "%1$@ NAS folders offline";
 "network.couldntConnectPressKInFinder" = "Couldn’t connect. Press ⌘K in Finder to connect, then select the folder.";
 "network.enterSmbStorageExampleShareWith" = "Enter smb://storage.example/share with an optional subfolder. Leave the username and password out of the address.";
 "network.every15Minutes" = "Every 15 Minutes";
@@ -953,7 +950,6 @@
 "transport.loadingLabel" = "Loading";
 "transport.matched" = "  ·  Matched";
 "transport.miniPlayer" = "Mini Player";
-"transport.nasNoSources" = "NAS · No sources";
 "transport.pauseSpace" = "Pause  Space";
 "transport.pcmReady" = "PCM  ·  Ready";
 "transport.playInOrder" = "Play in Order";

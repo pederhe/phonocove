@@ -16,7 +16,6 @@ extension Player {
         if sidebar {
             // Edge-to-edge source list with a quiet separator and standard 32 pt rows.
             let active = window.isMainWindow || !window.isVisible
-            let off = onlineShares == 0
             box(R(x: 0, y: 0, width: 200, height: h), 0, sidebarBase)
             box(R(x: 199.5, y: 0, width: 0.5, height: h), 0, ink.withAlphaComponent(0.06))
             c.button("sidebar.left", R(x: 154, y: 13, width: 34, height: 32), 15, pale, L("sidebar.hide")) {
@@ -35,21 +34,12 @@ extension Player {
                      symbols[recommendationsSection], selected: section == recommendationsSection) {
                 self.navigate(recommendationsSection)
             }
-            let a = R(x: 10, y: h - 106, width: 180, height: 46)
-            if c.hover == c.hits.count { box(a, 8, soft) }
-            icon(
-                "externaldrive", R(x: 26, y: a.minY, width: 24, height: a.height), 16,
-                active && !off ? sidebarGlyph : pale, .regular)
-            label(
-                L("browse.nasLibrary"), R(x: 55, y: a.minY + 3, width: 106, height: 21), 13,
-                active ? sidebarLabel : pale, .medium)
-            label(
-                nasStatus,
-                R(x: 55, y: a.minY + 23, width: 130, height: 18), 11, pale)
-            icon(off ? "wifi.slash" : "wifi", R(x: 158, y: a.minY, width: 21, height: a.height), 12, pale)
-            let adding = library.network.protected.isEmpty
-            c.tap(a, adding ? L("browse.addNASFolder") : L("browse.manageNASShares"), menu: { self.sources(at: a) }) {
-                if adding { self.addNAS() } else { self.showSettings(.library) }
+            if let nasNotice {
+                let a = R(x: 10, y: h - 99, width: 180, height: 38)
+                let busy = nasNotice == .connecting || nasNotice == .reconnecting
+                let tint: Color = busy ? linkBlue : .systemOrange
+                box(a, 8, tint.withAlphaComponent(!busy && c.hover == c.hits.count ? 0.18 : 0.09))
+                drawNASNotice(c, a)
             }
             box(R(x: 0, y: h - 53, width: 200, height: 0.75), 0, edge)
             let gear = R(x: 10, y: h - 46, width: 180, height: 39)
@@ -57,13 +47,6 @@ extension Player {
             icon("gearshape", R(x: 26, y: gear.minY, width: 24, height: gear.height), 16, active ? sidebarGlyph : pale)
             c.tap(gear, L("browse.settings")) { self.showSettings() }
             var trailing = gear.maxX - 3
-            if musicBridge != nil {
-                let status = R(x: trailing - 41, y: gear.midY - 12, width: 41, height: 24)
-                box(status, 12, linkBlue.withAlphaComponent(0.11))
-                label("MCP", status, 11, linkBlue, .semibold, .center)
-                c.tap(status, L("settings.sharing")) { self.showSettings(.privacy) }
-                trailing = status.minX - 5
-            }
             if let count = curator?.pending.count, count > 0 {
                 let amount = String(count)
                 let size = max(22, width(amount, 11, .semibold) + 8)
@@ -105,7 +88,7 @@ extension Player {
         let x = left + (canBack ? 34 : 0)
         let showsFilter = !welcome && detail == nil && (section == 1 || section == 0 || section == 3)
         let sortWidth = max(124, width(sorts[prefs.sort], 13, .medium) + 68)
-        let reserve: CGFloat = showsFilter ? (section == 1 ? 329 + sortWidth : (section == 0 ? 348 : 224 + sortWidth)) : (smartIndex == nil ? 310 : 345)
+        let reserve: CGFloat = showsFilter ? (section == 1 ? 276 + sortWidth : (section == 0 ? 295 : 171 + sortWidth)) : (smartIndex == nil ? 257 : 292)
         let space = w - x - reserve - 58
         let len = min(width(heading, 32, .bold) + 6, max(110, space))
         label(heading, R(x: x, y: 34, width: len, height: 53), 32, ink, .bold)
@@ -116,10 +99,8 @@ extension Player {
         else { count = trackCountText(selected.count) }
         if !library.status.isEmpty && !welcome { count += (count.isEmpty ? "" : "   ·   ") + library.status }
         if !welcome { label(count, R(x: x + len + 11, y: 50, width: max(0, w - reserve - x - len), height: 26), 13, pale) }
-        c.button("ellipsis", R(x: w - 77, y: 43, width: 38, height: 35), 16, ink, L("browse.libraryAndSources")) { self.sources() }
-        box(R(x: w - 77, y: 43, width: 38, height: 35), 17, .clear, edge)
         if showsFilter {
-            var x = w - 92
+            var x = w - 39
             if section != 3 {
                 x -= 94
                 box(R(x: x, y: 43, width: 94, height: 35), 18, soft, edge)
@@ -157,20 +138,20 @@ extension Player {
             c.pill(quality.short, "line.3.horizontal.decrease.circle", R(x: x - 101, y: 43, width: 101, height: 35),
                    primary: quality != .any) { self.qualityMenu().show() }
         } else if welcome {
-            c.pill(L("browse.audioOutput"), "waveform", R(x: w - 226, y: 43, width: 135, height: 35)) { self.outputs() }
+            c.pill(L("browse.audioOutput"), "waveform", R(x: w - 174, y: 43, width: 135, height: 35)) { self.outputs() }
         } else if onProfile, let person = catalog.profile {
-            c.pill(L("browse.manageArtist"), "person.crop.circle", R(x: w - 228, y: 43, width: 135, height: 35)) {
+            c.pill(L("browse.manageArtist"), "person.crop.circle", R(x: w - 174, y: 43, width: 135, height: 35)) {
                 self.artistMenu(person)
             }
         } else if section == 4 || detail != nil {
-            c.pill(L("browse.refresh"), "arrow.clockwise", R(x: w - 182, y: 43, width: 90, height: 35)) { self.library.refresh() }
+            c.pill(L("browse.refresh"), "arrow.clockwise", R(x: w - 129, y: 43, width: 90, height: 35)) { self.library.refresh() }
         } else if !selected.isEmpty {
-            c.pill(L("artistEdit.playAll"), "play.fill", R(x: w - 206, y: 43, width: 114, height: 35), primary: true) {
+            c.pill(L("artistEdit.playAll"), "play.fill", R(x: w - 153, y: 43, width: 114, height: 35), primary: true) {
                 self.play(self.selected, 0)
             }
         }
         if let index = smartIndex {
-            c.pill(L("browse.editRules"), "slider.horizontal.3", R(x: w - (selected.isEmpty ? 198 : 324), y: 43, width: 106, height: 35)) {
+            c.pill(L("browse.editRules"), "slider.horizontal.3", R(x: w - (selected.isEmpty ? 145 : 271), y: 43, width: 106, height: 35)) {
                 self.smartEditor(index)
             }
         }
@@ -206,7 +187,10 @@ extension Player {
             label(s, R(x: 8, y: y, width: 138, height: 21), 11, sidebarHeading, .medium)
         }
         caption(L("sidebar.library"), libraryTop)
-        c.button("plus", R(x: rowWidth - 34, y: libraryTop - 3, width: 31, height: 26), 12, pale, L("menu.addMusic")) { self.addFiles() }
+        let add = R(x: rowWidth - 34, y: libraryTop - 3, width: 31, height: 26)
+        c.button("plus", add, 12, pale, L("browse.addMusic")) {
+            self.sourceMenu().show(relativeTo: add, in: self.side)
+        }
         caption(L("browse.myMusic"), myMusicTop)
         caption(L("browse.playlists"), playlistsTop)
         c.button("plus", R(x: rowWidth - 34, y: playlistsTop - 4, width: 31, height: 28), 12, pale, L("sidebar.addPlaylist")) { self.newPlaylistMenu() }
@@ -369,9 +353,8 @@ extension Player {
     func paintFolders(_ c: Surface) {
         let w = c.bounds.width
         icon("externaldrive", R(x: 5, y: 3, width: 22, height: 32), 15)
-        label(L("browse.musicSources"), R(x: 33, y: 3, width: w - 70, height: 32), 14, ink, .semibold)
-        c.button("plus", R(x: w - 32, y: 4, width: 28, height: 28), 13, ink, L("browse.addMusic")) { self.addFiles() }
-        c.tap(R(x: 0, y: 0, width: w - 45, height: 34), L("browse.allSources")) {
+        label(L("browse.musicSources"), R(x: 33, y: 3, width: w - 37, height: 32), 14, ink, .semibold)
+        c.tap(R(x: 0, y: 0, width: w - 4, height: 34), L("browse.allSources")) {
             self.openFolder("")
         }
         for i in rows(c, 44, 35, catalog.tree.count) {

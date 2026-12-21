@@ -294,9 +294,11 @@ extension Player {
         lucky.seen.insert(pick.id)
         lucky.pick = pick
         if recommendations == nil { prefs.luckyMode = mode.rawValue }
-        prefs.shuffle = false
+        // Stations keep the queue's shuffle mode across albums. The order
+        // of the recommendations themselves stays in the station plan.
+        if stationID == nil { prefs.shuffle = false }
         prefs.loop = 0
-        prepareQueue(pick.songs, at: 0)
+        prepareQueue(pick.songs)
         start(queue[0], source: recommendations == nil ? .lucky : .recommended)
         if section == 7 { recompute() }
         redraw()

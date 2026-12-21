@@ -285,13 +285,11 @@
 "browse.editionCount" = "%1$@ 个版本";
 "browse.expand" = "展开";
 "browse.fileFormat" = "文件规格";
-"browse.libraryAndSources" = "曲库与来源";
 "browse.manageArtist" = "管理艺人";
 "browse.manageNASShares" = "管理 NAS 共享";
 "browse.moreOptions" = "更多操作";
 "browse.musicSources" = "音乐来源";
 "browse.myMusic" = "我的音乐";
-"browse.nasLibrary" = "NAS 曲库";
 "browse.newPlaylist" = "新建播放列表";
 "browse.noMatchesAdjustTheQualityFilter" = "没有匹配的歌曲，请调整音质或关键词";
 "browse.noMusicFoundFor" = "没有找到与「%1$@」匹配的音乐";
@@ -563,7 +561,7 @@
 "menu.deletePlaylist" = "删除歌单…";
 "menu.deletePlaylistConfirmation" = "删除歌单「%1$@」？";
 "menu.deletePlaylistLabel" = "删除歌单";
-"menu.demoTracksAddedOpenAnAlbum" = "试听曲已添加到本机 · 点击专辑查看歌曲";
+"menu.demoTracksAdded" = "试听曲已添加到曲库。";
 "menu.edit" = "编辑";
 "menu.editEditionInfo" = "编辑整版资料…";
 "menu.editSmartPlaylist" = "编辑智能歌单…";
@@ -587,13 +585,12 @@
 "menu.moveDown" = "下移";
 "menu.moveUp" = "上移";
 "menu.musicSourceUnavailableReconnectAndRefresh" = "音乐来源暂不可用，请重新连接后刷新曲库";
-"menu.nasAndAutoRefresh" = "NAS 与自动刷新";
+"menu.manageSources" = "管理音乐来源…";
 "menu.newPlaylist" = "新建播放列表…";
 "menu.newPlaylistLabel" = "新建歌单…";
 "menu.newSmartPlaylist" = "新建智能歌单…";
 "menu.nextTrack" = "下一首";
 "menu.nowPlaying" = "正在播放";
-"menu.offline" = "  ·  离线";
 "menu.paste" = "粘贴";
 "menu.pause" = "暂停";
 "menu.playNext" = "下一首播放";
@@ -608,7 +605,6 @@
 "menu.removeFromQueue" = "从播放队列移除";
 "menu.removeFromThisPlaylist" = "从此歌单移除";
 "menu.removeMusicSource" = "移除音乐来源？";
-"menu.removeMusicSourceLabel" = "移除音乐来源";
 "menu.removeSource" = "移除来源";
 "menu.removeSourceWarning" = "%1$@\n\n仅从曲库移除此来源。电脑和 NAS 上的文件都会保留。";
 "menu.removedFrom" = "已从「%1$@」移除";
@@ -638,7 +634,6 @@
 "menu.yourSongsWillStayInThe" = "歌曲会保留在曲库和原来的文件夹中。";
 
 /* network */
-"network.addFolder" = "添加文件夹…";
 "network.addressPlaceholder" = "smb://服务器或 IP/共享名/子目录";
 "network.alreadyConnectedInFinderChooseA" = "已在访达连接？直接选择文件夹。也可以输入 SMB 地址，连接后再选择要加入曲库的目录。请在系统登录窗口输入账号和密码。";
 "network.anotherShareIsUsingThisMount" = "挂载位置已由其他共享使用，请检查原来的音乐来源。";
@@ -648,8 +643,10 @@
 "network.chooseTheFolderAgain" = "请重新选择文件夹";
 "network.connectInFinder" = "请在访达连接";
 "network.connected" = "已连接";
-"network.connectedCount" = "%1$@/%2$@ 个共享已连接";
-"network.connecting" = "正在连接…";
+"network.disconnected" = "NAS 连接已断开";
+"network.retry" = "重连";
+"network.oneUnavailable" = "1 个 NAS 目录不可用";
+"network.foldersUnavailable" = "%1$@ 个 NAS 目录不可用";
 "network.couldntConnectPressKInFinder" = "未能连接共享。请在访达按 ⌘K 连接，再选择文件夹。";
 "network.enterSmbStorageExampleShareWith" = "请输入 smb://服务器/共享名，可附带子目录。地址中请勿填写账号或密码。";
 "network.every15Minutes" = "每 15 分钟";
@@ -953,7 +950,6 @@
 "transport.loadingLabel" = "正在载入";
 "transport.matched" = "  ·  匹配";
 "transport.miniPlayer" = "迷你模式";
-"transport.nasNoSources" = "NAS · 未添加";
 "transport.pauseSpace" = "暂停  空格";
 "transport.pcmReady" = "PCM  ·  待播放";
 "transport.playInOrder" = "顺序播放";

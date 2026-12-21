@@ -101,7 +101,6 @@ extension Player {
             providers.option(provider.title, chosenProvider == provider) { self.chooseMusicProvider(provider) }
         }
         menu.sub(L("music.provider", chosenProvider?.title ?? L("music.off")), providers)
-        menu.option(L("curation.share")) { self.showSettings(.privacy) }
         if music.loaded {
             menu.option(L("music.local")) { self.playLocalChoices() }
             menu.option(L("music.memory")) { self.editTaste() }

@@ -75,6 +75,7 @@ extension Player {
         search.delegate = self
         search.focusRingType = .none
         library.changed = { [weak self] in self?.rescan() }
+        library.connectionChanged = { [weak self] in self?.updateNASStatus() }
         engine.nextTrack = { [weak self] in self?.queueNext() }
         engine.onTransition = { [weak self] t in
             guard let s = self else { return }
@@ -325,7 +326,6 @@ extension Player {
         panel.beginSheetModal(for: parent ?? window) { [weak self] result in if result == .OK { self?.add(panel.urls) } }
     }
     func add(_ urls: [URL]) {
-        if mini { toggleMini() }
         let lists = urls.filter { ["m3u","m3u8"].contains($0.pathExtension.lowercased()) }
         let sources = urls.filter { !["m3u","m3u8"].contains($0.pathExtension.lowercased()) }
         if !lists.isEmpty {
@@ -333,7 +333,6 @@ extension Player {
             else { for url in lists { readPlaylist(url) } }
         }
         guard !sources.isEmpty else { return }
-        navigate(1)
         importMusic(sources)
         updateNASStatus()
     }
@@ -345,7 +344,7 @@ extension Player {
                 try FileManager.default.copyItem(at: folder, to: local)
             }
             add([local])
-            message(L("menu.demoTracksAddedOpenAnAlbum"))
+            message(L("menu.demoTracksAdded"))
         } catch { message(L("menu.couldntAddTheDemoTracksCheck"), .failure) }
     }
     func toggleFull() {
@@ -414,6 +413,13 @@ extension Player {
     var tile: CGFloat { floor((page.bounds.width - CGFloat(cols - 1) * gap) / CGFloat(cols)) }
     var rowTop: CGFloat { onProfile ? profileTop + 32 : (detail != nil ? 194 : 32) }
     var welcome: Bool { library.tracks.isEmpty && (section <= 4 || section == categorySection) && query.isEmpty }
+    func layoutSidebar() {
+        let bottom: CGFloat = nasNotice == nil ? 58 : 105
+        rail.frame = R(x: 8, y: 117, width: 184, height: max(1, root.bounds.height - 117 - bottom))
+        side.frame = R(
+            x: 0, y: 0, width: 184, height: max(rail.bounds.height, playlistsTop + 28 + CGFloat(max(prefs.lists.count, 1)) * sideStep))
+        side.needsDisplay = true
+    }
     func layout() {
         guard window != nil else { return }
         volumePopover?.close()
@@ -429,9 +435,7 @@ extension Player {
         if normal {
             presentCurationOffer()
             search.frame = R(x: 10, y: 47, width: 180, height: 32)
-            rail.frame = R(x: 8, y: 117, width: 184, height: max(1, h - 228))
-            side.frame = R(
-                x: 0, y: 0, width: 184, height: max(rail.bounds.height, playlistsTop + 28 + CGFloat(max(prefs.lists.count, 1)) * sideStep))
+            layoutSidebar()
             let sy: CGFloat = 112
             let sh = max(1, h - sy - 86)
             tree.frame = R(x: left, y: sy, width: max(1, treeW - 20), height: sh)

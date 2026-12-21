@@ -22,8 +22,6 @@ extension Player {
                 action(luckyExit, "arrow.uturn.backward") { self.restoreLucky() }
             }
             action(L("forYou.settings"), "slider.horizontal.3") { self.showSettings(.recommendations) }
-            let sharing = musicBridge != nil
-            action(L("settings.sharing"), sharing ? "checkmark.circle.fill" : "link") { self.showSettings(.privacy) }
         } else {
             if !selected.isEmpty {
                 action(L("artistEdit.playAll"), "play.fill", primary: true) { self.play(self.selected, 0) }

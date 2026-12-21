@@ -205,8 +205,10 @@ extension Player {
         precondition(prefs.shelf.edits == initial && revision == era)
         snap("navigation-review-badge", nil)
         let badge = root.hits.first { $0.tip == L("curation.queue", 3) }!
-        let sharing = root.hits.first { $0.tip == L("settings.sharing") }!
-        precondition(!badge.r.intersects(sharing.r))
+        precondition(musicBridge != nil && !root.hits.contains { $0.tip == L("settings.sharing") })
+        precondition(musicMenu().item(withTitle: L("curation.share")) == nil)
+        let gear = root.hits.first { $0.tip == L("browse.settings") }!
+        precondition(root.hit(P(x: gear.r.minX + 20, y: gear.r.midY)) == root.hits.firstIndex { $0.tip == gear.tip })
         precondition(root.hit(P(x: badge.r.midX, y: badge.r.midY)) == root.hits.firstIndex { $0.tip == badge.tip })
         badge.click()
         precondition(curationWindow === controller && tabs.selectedSegment == 1)

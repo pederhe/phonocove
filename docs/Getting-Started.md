@@ -32,9 +32,11 @@ Choose **Settings → General → Language → System Default**, **English** or 
 ## Try the player
 
 1. Turn your volume down. The initial setup uses the system output in shared mode with the app volume at 25%.
-2. Choose **Library → Add Demo Tracks**. Open an album and click a song. The three synthetic FLAC tracks are 14 seconds long.
+2. Click **+** beside **Library** in the sidebar and choose **Add Demo Tracks**. Select **Albums**, open an album and click a song. The three synthetic FLAC tracks are 14 seconds long.
 3. Click the small cover in the playback bar for Now Playing. Press Esc to return.
-4. Press **⌘O** to add music files or folders. To refresh the index, press **⌘R**. Use **⌘F** to search by song, artist or album.
+4. Choose **Add Music…** from the same **+** menu, press **⌘O** or drag files and folders into the window. Your current page stays open during import. Press **⌘R** to refresh the index or **⌘F** to search by song, artist or album.
+
+Choose **Manage Music Sources…** from the **+** menu to open **Settings → Library & NAS**. **Remove Source** keeps the original files in place. If you’ve hidden songs, choose **Restore Hidden Songs** under **Library maintenance** to bring them back.
 
 ![Album view with three demo tracks](images/albums-en.png)
 
@@ -75,13 +77,15 @@ A card appears immediately under **Personal stations** while AI picks the music.
 
 PhonoCove saves up to eight personal stations with their latest picks. Click a station card to review the picks and their descriptions. Use the card’s button to play, pause or resume. The active station is highlighted. Click its name in the playback bar to return to the station from another page. You can also ask for similar artists or genres locally. Click **Refresh with AI** in the station or its menu to update the picks in the background.
 
+Station details list albums or tracks in the order AI recommended them. The total counts all playable tracks. Play Queue shows one pick at a time. For two albums with 14 and 4 tracks, the queue shows 14 tracks first and loads the next 4 when the first album ends. Shuffle reorders the remaining tracks within each album and stays on for the next album. Repeat One loops the current track. Repeat All loops the current queue. Turn repeat off to advance to the next pick. Restoring your original queue also restores its shuffle and repeat settings.
+
 Enable automatic updates for Codex or agy in **Recommendation Settings** to refresh picks and ideas together at most once in 24 hours. The app waits for the library to be ready and an unfiltered **For You**, **Albums** or **Recently Added** view. Manual requests postpone the next automatic update. Claude Code is manual only.
 
 **Clear recommendations and stations** also removes saved notes and inferred preferences and stops automatic updates. Turning the provider off keeps cached selections available. Clearing saved data preserves current playback.
 
 ## Set up local MCP access
 
-Open **Settings → Data & Privacy** or **For You → MCP sharing**. Turn on **Enable MCP** and select permissions. Apps running under your Mac account share these permissions. Leaving all permissions unchecked blocks access.
+Open **Settings → Data & Privacy**, turn on **Enable MCP** and select permissions. **MCP Settings** in Curation Center opens the same pane. Apps running under your Mac account share these permissions. Leaving all permissions unchecked blocks access.
 
 - **Read music library** allows searches, existing audio measurements and inferred artist and genre preferences. Each search inspects up to 1,024 tracks and returns up to 20 matches. Follow `nextOffset` even if a page is empty.
 - **Local agent** includes library search, audio paths, play statistics, ratings, categories and playlists. It can save features, categories and playlists directly, request AI picks and create or refresh personal stations. Only enable this with trusted local clients. Copy the entire [phonocove skill](../skills/phonocove/SKILL.md) folder to the client's skills directory. See [tool recipes](../skills/phonocove/references/tools.md).
@@ -112,9 +116,11 @@ Open **Categories → My Categories** to see all saved categories together. Righ
 
 ## Network music folders
 
-Use **Library → Add NAS Folder**. Select an already mounted folder, or enter an address such as `smb://storage.example/music` and choose the folder after connecting. Enter credentials only in the macOS login dialog.
+Click **+** beside **Library** and choose **Add NAS Folder…**. You can also use **Library → Add NAS Folder…** in the menu bar. Select an already mounted folder, or enter an address such as `smb://storage.example/music` and choose the folder after connecting. Enter credentials only in the macOS login dialog.
 
 PhonoCove scans the selected folders and keeps an index on this Mac. If a share goes offline, previously indexed albums remain visible. Reconnect the same share and refresh before resuming. Automatic SMB reconnect is optional and off by default.
+
+The sidebar shows NAS status only while connecting or when folders are unavailable. If your only SMB share is disconnected, click **Retry**. If you see a count of unavailable folders, click it to review the affected sources. You can always check each folder in **Settings → Library & NAS**.
 
 ## USB audio and DSD
 

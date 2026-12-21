@@ -198,7 +198,14 @@ final class Player: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearchF
     lazy var feedback = PlayerNotice(self)
     lazy var issue = PlayerNotice(self)
     lazy var activity = PlayerNotice(self)
-    var connecting = false, onlineShares = 0
+    var connecting = false
+    var nasNotice: NASNotice? {
+        didSet {
+            guard oldValue != nasNotice else { return }
+            if (oldValue == nil) != (nasNotice == nil) { layoutSidebar() }
+            root.needsDisplay = true
+        }
+    }
     private var offlineSources = Set<String>()
     var gradient: [Color] = [], gradientKey = "", artRefresh = false
     var nextRound: [Int]?, followQueue = false
@@ -267,10 +274,15 @@ final class Player: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearchF
     }
     func rescan() {
         updateActivity()
-        if !library.offline.isSubset(of: offlineSources) {
-            message(L("library.unavailableSources", library.offline.count), .warning)
+        if library.offline != offlineSources {
+            // The sidebar and listening view already explain network outages.
+            let visible = !mini && (sidebar || full)
+            let missing = library.offline.filter { !visible || library.network.volume(for: $0) == nil }
+            if !missing.isSubset(of: offlineSources) {
+                message(L("library.unavailableSources", missing.count), .warning)
+            }
+            offlineSources = library.offline
         }
-        offlineSources = library.offline
         settingsWindow?.sourcesChanged()
         if library.scanning { curationWindow?.updateScanStatus() }
         if library.scanning && library.tracks.count == oldCount {
@@ -603,7 +615,7 @@ final class Player: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearchF
             start(t, ended ? 0 : position, continuing: !ended)
             return
         }
-        if !selected.isEmpty { play(selected, 0) } else if !inShelf { addFiles() }
+        if !selected.isEmpty { play(selected, 0) }
     }
     func play(_ list: [Track], _ at: Int) {
         guard list.indices.contains(at) else { return }

@@ -1170,7 +1170,10 @@ final class Library {
     private var maintenance = NASMaintenance()
     private var maintenanceTimer: Timer?
     private var automaticScan = false
-    private(set) var reconnecting = false
+    var connectionChanged: (() -> Void)?
+    private(set) var reconnecting = false {
+        didSet { connectionChanged?() }
+    }
     private(set) var network = NASOptions()
     var playing = false {
         didSet {

@@ -114,9 +114,9 @@ extension Player {
         controls(c, R(x: strip.first, y: y - 20, width: strip.span, height: 40))
         let right = strip.divider
         let area = R(x: strip.art - 5, y: y - 24, width: right - strip.art, height: 48)
-        let tip = mini ? L("transport.returnToMainWindow") : (now == nil ? L("browse.addMusic") : L("menu.nowPlaying"))
-        c.tap(area, tip, menu: { if let t = self.now { self.songMenu(t) } }) {
-            if self.now == nil && !self.mini { self.addFiles() } else { self.toggleFull() }
+        if mini || now != nil {
+            let tip = mini ? L("transport.returnToMainWindow") : L("menu.nowPlaying")
+            c.tap(area, tip, menu: { if let t = self.now { self.songMenu(t) } }) { self.toggleFull() }
         }
         if let t = now {
             cover(t, R(x: strip.art, y: y - strip.side / 2, width: strip.side, height: strip.side), 6)
@@ -290,8 +290,7 @@ extension Player {
         c.tap(R(x: tx, y: bottom, width: size, height: 95), L("transport.configureOutput")) { self.outputs() }
         let fy = h - 77
         box(R(x: x, y: fy, width: w - 2 * x, height: 1), 0, white.withAlphaComponent(0.20))
-        icon(onlineShares == 0 ? "wifi.slash" : "wifi", R(x: x, y: fy + 17, width: 24, height: 33), 14, dim)
-        label(library.network.protected.isEmpty ? L("transport.nasNoSources") : "NAS · " + nasStatus, R(x: x + 32, y: fy + 17, width: 220, height: 33), 13, dim)
+        drawNASNotice(c, R(x: x - 6, y: fy + 17, width: w * 0.36 - x, height: 33), listening: true)
         var up = queueNext()
         if up == nil, playing, let plan = lucky.recommendations {
             let index = lucky.recommendationIndex + 1

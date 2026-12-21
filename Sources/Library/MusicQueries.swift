@@ -63,12 +63,6 @@ extension MCPAccess {
 }
 
 extension Player {
-    func sharingChanged() {
-        settingsWindow?.reload(.privacy)
-        root.needsDisplay = true
-        if section == recommendationsSection { page.needsDisplay = true }
-    }
-
     func restoreSharing() {
         mcp.load()
         syncSharing()
@@ -110,13 +104,13 @@ extension Player {
         }
         musicBridge?.toolsChanged()
         curator?.update()
-        sharingChanged()
+        settingsWindow?.reload(.privacy)
     }
 
     @discardableResult func saveSharing(_ next: MCPAccess.Selection) -> Bool {
         do { try mcp.save(next) }
         catch {
-            sharingChanged()
+            settingsWindow?.reload(.privacy)
             message(L("sharing.saveError"), .failure)
             return false
         }

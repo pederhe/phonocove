@@ -173,6 +173,12 @@ enum NAS {
     }
 }
 
+enum NASNotice: Equatable {
+    case connecting, reconnecting
+    case disconnected(String)
+    case unavailable(Int)
+}
+
 struct NASOptions: Codable, Equatable {
     static let intervals = [0, 15, 60, 240]
     var shares = [String: NAS.Share]()
@@ -202,6 +208,22 @@ struct NASOptions: Codable, Equatable {
     }
     func state(_ volume: String, in table: NAS.Mounts) -> NAS.State {
         table.state(volume, expected: shares[volume])
+    }
+    // Count affected library folders, even when several share a mount.
+    // A direct retry is only meaningful for a single missing, known SMB share.
+    func notice(roots: [String], offline: Set<String>, in mounts: NAS.Mounts) -> NASNotice? {
+        let volumes = protected
+        guard !volumes.isEmpty else { return nil }
+        let states = Dictionary(uniqueKeysWithValues: volumes.map { ($0, state($0, in: mounts)) })
+        let unavailable = roots.filter { path in
+            guard let volume = NAS.volume(for: path, among: volumes) else { return false }
+            return states[volume] != .online || offline.contains(path)
+        }
+        guard !unavailable.isEmpty else { return nil }
+        if volumes.count == 1, let volume = volumes.first, states[volume] == .absent, shares[volume]?.scheme == "smb" {
+            return .disconnected(volume)
+        }
+        return .unavailable(unavailable.count)
     }
     mutating func reconcile(_ roots: [String], _ table: NAS.Mounts, migration: Bool = false,
                             selection: Set<String> = []) {

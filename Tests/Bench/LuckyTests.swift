@@ -51,6 +51,74 @@ extension Player {
         print("Lucky picks: CUE, disc order, edition fallback, mount conflicts, previous plays and weighting passed")
     }
 
+    private func checkStationControls(_ snap: (String, NSView?) -> Void) {
+        let index = catalog.byID, saved = music.cache.stations
+        let previousShuffle = prefs.shuffle, previousLoop = prefs.loop, previousQueue = prefs.queue
+        let tracks = (0..<18).map { i -> Track in
+            var track = index.entries[i < 14 ? 0 : 1]
+            track.id += "#station-\(i)"
+            track.number = i < 14 ? i + 1 : i - 13
+            return track
+        }
+        catalog.byID = TrackLookup(index.entries + tracks)
+        let first = tracks.prefix(14).map(\.id), second = tracks.suffix(4).map(\.id)
+        let plan = MusicPlan(choices: [first, second].map { MusicChoice(keys: $0, reason: L("music.explore")) })
+        let station = MusicStation(request: L("music.stationExample"), plan: plan, labels: [])
+        music.cache.stations = [station]
+        precondition(stationSummary(plan).hasPrefix(L("forYou.albums", albumCountText(2)) + " · " + trackCountText(18)))
+        if prefs.shuffle { toggleShuffle() }
+        toggleStation(station)
+        showStation(station.request)
+        precondition(prefs.queue == first && cursor == 0)
+        jumpQueue(2)
+        snap("station-albums", nil)
+        let shuffle = bar.hits.first { $0.tip == L("transport.shuffle") }!
+        shuffle.click()
+        precondition(prefs.shuffle && cursor == 2 && playing && now?.id == first[2])
+        precondition(prefs.queue.prefix(3) == first.prefix(3) && prefs.queue.sorted() == first.sorted())
+        precondition(queueNext()?.id == prefs.queue[3])
+        snap("station-shuffle", nil)
+        pause()
+        shuffle.click()
+        precondition(!playing && !prefs.shuffle && prefs.queue == first && cursor == 2)
+        toggleStation(station)
+        jumpQueue(13)
+        prefs.loop = 2
+        precondition(queueNext()?.id == first.last)
+        next(auto: true)
+        precondition(cursor == 13 && prefs.queue == first)
+        prefs.loop = 1
+        precondition(queueNext()?.id == first.first)
+        next(auto: true)
+        precondition(cursor == 0 && prefs.queue == first)
+
+        // The station keeps the recommended album sequence, but each new
+        // queue inherits shuffle and has its own original track positions.
+        prefs.loop = 0
+        shuffle.click()
+        let order = prefs.queue
+        for id in order.dropFirst() {
+            next(auto: true)
+            precondition(now?.id == id && lucky.recommendationIndex == 0)
+        }
+        next(auto: true)
+        precondition(prefs.shuffle && lucky.recommendationIndex == 1 && cursor == 0)
+        precondition(prefs.queue.sorted() == second.sorted() && now?.id == prefs.queue.first)
+        precondition(ranks.map { second[$0] } == prefs.queue)
+        let current = now!.id
+        shuffle.click()
+        precondition(!prefs.shuffle && prefs.queue == [current] + second.filter { $0 != current })
+        shuffle.click()
+        restoreLucky(resume: false)
+        precondition(!prefs.shuffle && prefs.loop == previousLoop && prefs.queue == previousQueue)
+        if previousShuffle { toggleShuffle() }
+        feedback.dismiss()
+        music.cache.stations = saved
+        catalog.byID = index
+        showStation(nil)
+        print("Station controls passed: shuffle across 14 + 4 track queues, repeat one/all, advance and restore")
+    }
+
     func checkLucky(_ snap: @escaping (String, NSView?) -> Void) {
         precondition(!playing && library.roots.isEmpty)
         simulatePlayback = true
@@ -58,6 +126,7 @@ extension Player {
         prefs.style = 1
         applyAppearance()
         window.setContentSize(NSSize(width: 1210, height: 822))
+        navigate(1)
         demo()
         Task { @MainActor in
             @MainActor func until(_ line: Int = #line, _ condition: () -> Bool) async {
@@ -92,28 +161,34 @@ extension Player {
             root.hits.first { $0.tip == L("music.title") }!.click()
             showCuration()
             let review = curationWindow!
-            @MainActor func hasButton(_ view: NSView, _ title: String) -> Bool {
-                if let button = view as? NSButton, button.title == title { return button.isEnabled }
-                return view.subviews.contains { hasButton($0, title) }
+            @MainActor func sharingButton(_ view: NSView) -> NSButton? {
+                if let button = view as? NSButton, button.title == L("curation.share") { return button }
+                for child in view.subviews {
+                    if let button = sharingButton(child) { return button }
+                }
+                return nil
             }
             let panel = review.window.contentView!
-            precondition(hasButton(panel, L("curation.share")) && review.session.context() == nil)
+            precondition(sharingButton(panel)?.isEnabled == true && review.session.context() == nil)
             await until { section == recommendationsSection && catalog.picks != nil && thumbnails.isEmpty }
             let oldChoices = catalog.picks!.choices.map(\.keys)
             await until { !library.scanning }
             library.changed = changed
             changed?()
             await until { review.session.context() != nil }
-            precondition(hasButton(panel, L("curation.share")) && musicBridge == nil)
+            precondition(sharingButton(panel)?.isEnabled == true && musicBridge == nil)
+            sharingButton(panel)!.performClick(nil)
+            precondition(settingsWindow?.pane == .privacy && musicBridge == nil)
+            settingsWindow?.window.close()
             precondition(catalog.picks?.choices.map(\.keys) == oldChoices)
             review.window.close()
             print("Index refresh: local picks available, MCP settings available during and after the scan, no automatic grant")
             precondition(!catalog.hasDailyPicks && !playing && music.task == nil && !music.loaded && journal == nil)
             precondition(queue.map(\.id) == old.map(\.id))
             snap("navigation-local", nil)
-            root.hits.first { $0.tip == L("settings.sharing") }!.click()
-            precondition(settingsWindow?.pane == .privacy && musicBridge == nil && curator == nil)
-            settingsWindow?.window.close()
+            precondition(!root.hits.contains { $0.tip == L("settings.sharing") })
+            precondition(musicMenu().item(withTitle: L("curation.share")) == nil)
+            precondition(musicBridge == nil && curator == nil)
             root.hits.first { $0.tip == L("forYou.settings") }!.click()
             precondition(settingsWindow?.pane == .recommendations && chosenProvider == nil)
             settingsWindow?.window.close()
@@ -228,7 +303,25 @@ extension Player {
             snap("navigation-small", nil)
             precondition(side.hits.contains { $0.tip == L("sidebar.addPlaylist") && side.visibleRect.contains($0.r) })
             precondition(!root.hits.contains { $0.tip == L("curation.title") })
-            precondition(rail.frame.maxY == root.bounds.height - 111)
+            precondition(nasNotice == nil && rail.frame.maxY == root.bounds.height - 58)
+            connecting = true
+            updateNASStatus()
+            snap("navigation-connecting", nil)
+            precondition(nasNotice == .connecting && rail.frame.maxY == root.bounds.height - 105)
+            precondition(!sourceMenu().item(withTitle: L("menu.connectingToNAS"))!.isEnabled)
+            connecting = false
+            nasNotice = .disconnected("/Volumes/Mock")
+            snap("navigation-offline", nil)
+            precondition(root.hits.contains { $0.tip == L("network.retryConnectionNow") && $0.r.minY > rail.frame.maxY })
+            nasNotice = .unavailable(2)
+            snap("navigation-partial", nil)
+            root.hits.first { $0.tip == L("browse.manageNASShares") }!.click()
+            precondition(settingsWindow?.pane == .library)
+            settingsWindow?.window.close()
+            updateNASStatus()
+            snap("navigation-recovered", nil)
+            precondition(nasNotice == nil && rail.frame.maxY == root.bounds.height - 58)
+            precondition(!root.hits.contains { $0.tip == L("browse.manageNASShares") || $0.tip == L("network.retryConnectionNow") })
             let grouped = MusicPlan(choices: [MusicChoice(keys: candidates.keys[0] + candidates.keys[1], reason: reason)])
             precondition(stationSummary(grouped).hasPrefix(L("forYou.albums", albumCountText(1)) + " · " + trackCountText(2)))
             let before = now?.id
@@ -263,6 +356,7 @@ extension Player {
             precondition(currentStation == nil && section == recommendationsSection)
             snap("station-return", nil)
             root.hits.first { $0.tip == L("lucky.restore") }!.click()
+            checkStationControls(snap)
             playRadio.click()
             precondition(section == recommendationsSection && currentStation == nil && playing && activeStation?.id == radio.id)
             startLucky(.albums)

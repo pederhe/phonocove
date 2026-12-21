@@ -196,7 +196,6 @@ extension Player {
         }
         menu.option(L("category.create")) { self.editCategory() }
         menu.option(L("libraryTools.checkAlbumArtwork")) { self.inspectCovers() }
-        menu.option(L("browse.libraryAndSources")) { self.sources() }
         menu.option(L("browse.refresh")) { self.library.refresh() }
         return menu
     }

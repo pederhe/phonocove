@@ -214,6 +214,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         let scanning: Bool
         let connecting: Bool
         let reconnecting: Bool
+        let hiddenCount: Int
         let network: NASOptions
         init(_ player: Player) {
             roots = player.library.roots
@@ -221,6 +222,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
             scanning = player.library.scanning
             connecting = player.connecting
             reconnecting = player.library.reconnecting
+            hiddenCount = player.library.hiddenCount
             network = player.library.network
         }
     }
@@ -570,7 +572,7 @@ private final class SettingsForm: NSView {
             let state = network.state(volume, in: mounts)
             let status: String
             switch state {
-            case .online: status = L("network.connected")
+            case .online: status = library.offline.contains(path) ? L("network.unavailable") : L("network.connected")
             case .absent: status = share.scheme == "smb" ? L("libraryTools.offline") : L("network.connectInFinder")
             case .conflict: status = L("network.mountConflictLibraryPreserved")
             case .unknown: status = L("network.unavailable")
@@ -579,16 +581,18 @@ private final class SettingsForm: NSView {
             if (state == .absent && share.scheme == "smb") || (state == .online && library.offline.contains(path)) {
                 let action = state == .online ? L("network.rescanLibrary") : L("network.retryConnectionNow")
                 let retry = button(library.reconnecting ? L("network.reconnecting") : action, enabled: !library.reconnecting) { p in
-                    p.library.retryNAS(volume) { [weak p] result in
-                        p?.message(result, seconds: 6)
-                        p?.settingsWindow?.reload(.library)
-                    }
-                    p.settingsWindow?.reload(.library)
+                    p.retryNAS(volume)
                 }
                 row(title, detail, retry, remove)
             } else { row(title, detail, remove) }
         }
         group(L("settings.maintenance"))
+        if library.hiddenCount > 0 {
+            row("", "", button(L("menu.restoreHiddenSongs", library.hiddenCount)) { p in
+                p.library.restoreHidden()
+                p.message(L("menu.hiddenSongsRestored"), .success)
+            })
+        }
         let open = button(L("action.open")) { $0.showCuration() }
         open.setAccessibilityLabel(L("sharing.openCuration"))
         row(L("curation.title"), L("settings.curationHint"), open)
