@@ -136,7 +136,7 @@ extension Player {
         }
         menu.option(L("libraryTools.showInFinder")) { self.revealSong(a.first) }
         if a.edition != nil || songs.allSatisfy({ $0.albumID == a.first.albumID }) { albumCollection(a, menu) }
-        menu.option(L("albums.analyzeAndCompareEditions")) { self.measurements(a.versions.isEmpty ? songs : a.versions.flatMap(\.songs)) }
+        menu.option(L("albums.analyzeAndCompareEditions")) { self.compareEditions(a) }
         menu.option(L("menu.editEditionInfo")) { self.editTags(songs) }
         menu.option(L("menu.editTrackOrder")) { self.orderDisc(a.first) }
         organizationMenu(a, menu)

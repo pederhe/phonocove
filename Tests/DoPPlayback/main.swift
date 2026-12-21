@@ -237,7 +237,7 @@ print("Simulated playback passed: exact stereo words, DSD64/128/256 via DoP, see
 
 // Back-to-back files: per-file DSD bytes restart after an odd number of
 // frames. A single session must own exactly one start and one route setup.
-func pair(_ a: Track, _ b: Track, firstFrames: Int, nextFrames: Int, offset: Int = 0) {
+func pair(_ a: Track, _ b: Track, firstFrames: Int, nextFrames: Int, offset: Int = 0, readers: Int = 2) {
     let direct = a.isDSD
     let rate = direct ? a.rate / 16 : a.rate
     scenario = "gapless \(rate) Hz frames=\(firstFrames)+\(nextFrames)"
@@ -266,8 +266,8 @@ func pair(_ a: Track, _ b: Track, firstFrames: Int, nextFrames: Int, offset: Int
         assertNoPCM(stats)
         expect(stats.opened == 1 && stats.gains == 0, "Expected one DoP open without gain")
     } else {
-        expect(stats.opened == 0 && stats.pcmConfigs == 1 && stats.pcmReaders == 2 && stats.gains == 1,
-               "Expected two PCM readers sharing one output")
+        expect(stats.opened == 0 && stats.pcmConfigs == 1 && stats.pcmReaders == readers && stats.gains == 1,
+               "Unexpected number of PCM readers on one output")
     }
 }
 for rate in [176400, 352800, 705600] {
@@ -288,6 +288,16 @@ pair(pcm, flac, firstFrames: 512, nextFrames: 512)
 flac.id = flac.path + "#cue:2"
 flac.start = 301 / 44100.0; flac.duration = 159 / 44100.0
 pair(pcm, flac, firstFrames: 512, nextFrames: 159)
+var firstPCM = pcm
+firstPCM.id = pcm.path + "#cue:1"
+firstPCM.duration = 171 / 44100.0
+var secondPCM = firstPCM
+secondPCM.id = pcm.path + "#cue:2"
+secondPCM.start = firstPCM.duration
+secondPCM.duration = 341 / 44100.0
+pair(firstPCM, secondPCM, firstFrames: 171, nextFrames: 341, readers: 1)
+secondPCM.start += 1 / 44100.0
+pair(firstPCM, secondPCM, firstFrames: 171, nextFrames: 341)
 
 // Revoke before and after speculative data has reached the ring. The tail
 // of the current song must survive, but no stale item gets a transition.
@@ -519,3 +529,43 @@ for rejection in [0,4,6] {
     expect(joined == (rejection == 0), "Unexpected integer handoff, joined=\(joined)")
 }
 print("Integer session passed: exact frames, no volume or ReplayGain, no fallback, gapless transition.")
+
+engine.nextTrack = nil
+engine.onTransition = nil
+engine.volume = 1
+for status in [4, 6, 2, 1] {
+    scenario = "automatic integer negotiation \(status)"
+    fakeReset(0, Int32(status), 0, false, false)
+    var done = false, started = false
+    let options = RenderOptions(integer: true, automatic: true, preferInteger: true, allowShared: true)
+    engine.play(pcm, from: 0, uid: "fake-usb", exclusive: true, match: true, options: options,
+        onStart: { name, rate, exclusive in
+            expect(status != 1 && name == "DX5 II" && rate == 44100, "Wrong target")
+            let live = engine.live!
+            expect(live.mode == .floatPCM && exclusive == (status != 2), "Wrong fallback")
+            expect(live.conversion == (status == 2 ? .busy : status == 4 ? .noInteger : .deviceGain), "Wrong reason")
+            started = true
+        }, onEnd: { error in
+            expect((error == nil) == (status != 1), "Disconnect must stop")
+            done = true
+        })
+    waitUntil("compatibility") { done }
+    engine.shutdown()
+    waitUntil("all paths released") { fakeStats().destroyed == (status == 1 ? 1 : 2) }
+    expect(started == (status != 1) && fakeStats().frames == (status == 1 ? 0 : 512), "Unexpected fallback audio")
+}
+scenario = "DoP carrier unavailable before start"
+fakeReset(0, 0, 0, false, false)
+var missingCarrier = pcm
+missingCarrier.format = "DSD256"
+missingCarrier.rate = 11_289_600
+var complete = false
+engine.play(missingCarrier, from: 0, uid: "ru7", exclusive: true, match: true, dop: true,
+            options: RenderOptions(automatic: true), onStart: { name, rate, _ in
+    expect(engine.live?.conversion == .noCarrier && name == ru7.name && rate == 176400, "Wrong DSD conversion")
+}, onEnd: { error in expect(error == nil, "Unexpected DSD error"); complete = true })
+waitUntil("converted DSD") { complete }
+engine.shutdown()
+waitUntil("both routes released") { fakeStats().destroyed == 2 }
+expect(fakeStats().opened == 0 && fakeStats().pcmConfigs == 1 && fakeStats().frames == 512, "Missing fallback")
+print("Automatic PCM negotiation, disconnect, DSD carrier fallback and contiguous CUE reuse passed.")

@@ -45,7 +45,7 @@ External AI tools may send authorized metadata to their providers and use plan a
 - **Organize without rewriting your audio files.** Keep local metadata edits, artwork, ratings, favorites and smart playlists. Import and export M3U and M3U8 playlists.
 - **Listen across drives.** Choose folders on local or mounted volumes, or connect to SMB shares. The library keeps an offline index and can reconnect when idle.
 - **Compare recordings.** Use ReplayGain, loudness analysis and level-matched A/B playback. Supported formats include FLAC, ALAC, WAV, AIFF, MP3, AAC, APE, DSF and DFF, with CUE sheet support.
-- **Inspect your signal path.** Choose built-in audio, a USB dongle or a desktop DAC. Enable exclusive output, sample rate matching, bit-perfect integer PCM or DSD over PCM (DoP) when supported.
+- **Inspect your signal path.** Compatible integer PCM and DoP include sample checks at the Mac output callback. Compare local album editions with loudness-matched playback.
 
 ## Download
 
@@ -76,7 +76,7 @@ The build folder keeps the local copy out of Spotlight. To install the searchabl
 
 PhonoCove starts with the system audio output. Choose **Library → Add Demo Tracks** to try three synthetic FLAC samples at 44.1, 48 and 96 kHz. Press **⌘O** to add your own files or folders.
 
-**Bit-perfect PCM and DoP bypass PhonoCove’s software volume.** Remove your headphones and lower the hardware volume before enabling either mode. DSD plays as PCM by default. For DoP, select a compatible USB device and verify that it recognizes DSD input. See the [playback guide](docs/Getting-Started.md#usb-audio-and-dsd).
+**DoP bypasses software volume and mute.** Remove your headphones and lower the hardware volume before enabling it. Confirm that the USB DAC recognizes DSD input. PCM always respects your volume setting. See the [playback guide](docs/Getting-Started.md#usb-audio-and-dsd).
 
 ## Languages
 

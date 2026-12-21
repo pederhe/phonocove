@@ -253,6 +253,7 @@ final class OutputPanel: NSViewController, NSMenuDelegate {
         guard let prefs = player?.prefs else { return }
         exclusive.state = prefs.exclusive ? .on : .off
         exclusive.detail = prefs.dop ? L("output.disablingExclusiveOutputAlsoDisablesDoP") : L("output.onlyPhonoCoveUsesThisDeviceDuring")
+        if prefs.automaticExclusive == true && !prefs.dop { exclusive.detail = L("signal.preferExclusive") }
         match.isEnabled = prefs.exclusive
         match.state = prefs.exclusive && prefs.match ? .on : .off
         if prefs.dop {
@@ -285,7 +286,6 @@ final class OutputPanel: NSViewController, NSMenuDelegate {
             pausedForChange = true
             player.message(L("output.outputSettingsChangedPressPlayTo"))
         }
-        player.strictDevice = nil
         change(&player.prefs)
         if !player.prefs.dop { player.dopVolume = DoPVolumeCheck() }
         player.save()
@@ -365,6 +365,7 @@ final class OutputPanel: NSViewController, NSMenuDelegate {
         apply(player) {
             if button === exclusive {
                 $0.exclusive = value
+                $0.automaticExclusive = false
                 if !value { $0.dop = false }
             } else if button === dop {
                 $0.dop = false
@@ -411,7 +412,7 @@ final class OutputPanel: NSViewController, NSMenuDelegate {
         let rows = [
             ("music.note", L("output.source"), path.source),
             ("waveform.path", L("output.processing"), path.processing),
-            (path.bypass ? "lock.fill" : "speaker.wave.2", L("output.volume"), path.level),
+            (path.direct ? "lock.fill" : "speaker.wave.2", L("output.volume"), path.level),
             ("arrow.up.arrow.down", L("output.stream"), path.stream),
             ("hifispeaker", path.active ? L("output.outputDevice") : L("output.device"), path.device)
         ]

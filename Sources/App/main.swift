@@ -109,7 +109,6 @@ extension Player {
             [weak self] _ in
             guard let self else { return }
             self.pause()
-            self.strictDevice = nil
             self.dopVolume = DoPVolumeCheck()
             self.save(true)
         }

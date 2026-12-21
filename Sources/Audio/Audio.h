@@ -21,6 +21,10 @@ TYAudio *tyCreate(void);
 // Call once before setting up AudioUnit or DoP.
 void tyBuffer(TYAudio *s, double seconds, uint32_t mib);
 uint32_t tyUnderruns(TYAudio *s);
+// Source payload compared with the host IOProc output, excluding idle frames.
+uint64_t tyVerifiedFrames(TYAudio *s);
+bool tyMismatch(TYAudio *s);
+void tySeal(TYAudio *s);
 uint32_t tyOutputBits(TYAudio *s);
 uint32_t tyTransport(TYAudio *s);
 // Read-only snapshot of the running session, on the device control queue.
@@ -80,6 +84,7 @@ typedef struct {
     uint64_t clipped;
     int32_t bits;
     const uint32_t *bins;
+    uint64_t plateaus;
 } TYReport;
 TYMeter *tyMeterCreate(double rate);
 bool tyMeterAdd(TYMeter *m,const float *pcm,const int32_t *integer,uint32_t count,int bits);

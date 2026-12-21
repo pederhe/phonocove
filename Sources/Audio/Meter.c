@@ -13,6 +13,8 @@ struct TYMeter {
     double power, high, peak, weighted, blocks[4];
     double sinc[3][16], history[2][16];
     uint64_t frames, clipping, step, chunk;
+    uint64_t plateaus;
+    int run[2];
     uint32_t used;
     uint32_t bins[901];
     bool spectrum;
@@ -76,7 +78,13 @@ bool tyMeterAdd(TYMeter *m,const float *pcm,const int32_t *integer,uint32_t coun
             double v=integer?integer[2*i+ch]/2147483648.0:pcm[2*i+ch];
             if (!isfinite(v) || fabs(v)>256) return false;
             if (integer) m->used|=(uint32_t)integer[2*i+ch];
-            if (v<=-1 || v>=(integer ? 1-ldexp(1,1-bits) : 1)) ++m->clipping;
+            // Count same-polarity full-scale runs once, even across blocks.
+            // A single peak at full scale is not evidence of a flat top.
+            int side=v<=-1 ? -1 : v>=(integer ? 1-ldexp(1,1-bits) : 1) ? 1 : 0;
+            if (side) ++m->clipping;
+            int run=m->run[ch]*side;
+            if (run==2) ++m->plateaus;
+            m->run[ch]=side*(run<=0 ? 1 : run<3 ? run+1 : 3);
             m->power+=v*v;
             peak(m,ch,v);
             double weighted=process(&m->rolloff,ch,process(&m->shelf,ch,v));
@@ -103,6 +111,6 @@ TYReport tyMeterFinish(TYMeter *m) {
     double peakDB=20*log10(fmax(1e-6,m->peak));
     return (TYReport){peakDB,peakDB-20*log10(fmax(1e-6,rms)),
         m->spectrum && rms>1e-6?10*log10(fmax(1e-14,m->high/m->power)):0,
-        m->clipping,m->used?32-__builtin_ctz(m->used):0,m->bins};
+        m->clipping,m->used?32-__builtin_ctz(m->used):0,m->bins,m->plateaus};
 }
 void tyMeterFree(TYMeter *m) {free(m);}

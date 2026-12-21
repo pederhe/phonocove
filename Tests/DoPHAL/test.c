@@ -141,9 +141,9 @@ static void mockWait(unsigned micros);
 #define AudioComponentInstanceDispose(unit) ((void)(unit))
 #include "../../Sources/Audio/Audio.c"
 
-static uint32_t output[64];
+static uint32_t output[512];
 static void renderFrames(uint32_t n,uint32_t channels) {
-    assert(hal.running&&n<=32);
+    assert(hal.running&&n<=256);
     memset(output,0xad,sizeof(output));
     AudioBufferList io={.mNumberBuffers=1,.mBuffers={{channels,n*8,output}}};
     AudioTimeStamp time={0};AudioBufferList input={0};
@@ -515,6 +515,49 @@ static void integerTest(void) {
     reset();hal.gain=.7f;
     s=tyCreate();assert(tyOpenInteger(s,10,"USB-TEST",176400,16)==6);restored(s);
 }
+static void auditTest(void) {
+    for (int pcm=0;pcm<2;pcm++) for(int corrupt=0;corrupt<3;corrupt++) {
+        reset();
+        TYAudio *s=tyCreate();
+        if(pcm) assert(tyOpenInteger(s,10,"USB-TEST",176400,32)==0);
+        else assert(tyOpenDoP(s,10,"USB-TEST",176400)==0);
+        int32_t samples[2*333];
+        uint16_t words[2*333];
+        for(int i=0;i<666;i++) samples[i]=words[i]=(uint16_t)(17*i+1);
+        for(int i=0;i<333;i+=111) {
+            if(pcm) assert(tyWriteInteger(s,samples+2*i,111)==111);
+            else assert(tyWriteDoP(s,words+2*i,111)==111);
+        }
+        s->dop->preamble=0;
+        tySeal(s);
+        assert(!tyVerifiedFrames(s) && tyBegin(s)==0);
+        if(corrupt) {
+            unsigned index=corrupt==1 ? 409 : 663;
+            if(pcm) s->dop->integer[index]^=1;
+            else s->dop->words[index]^=1;
+        }
+        renderFrames(103,2);
+        assert(tyVerifiedFrames(s)==0);
+        renderFrames(153,2);
+        if(corrupt!=1) {
+            assert(tyVerifiedFrames(s)==256);
+            renderFrames(100,2);
+        }
+        if(corrupt) {
+            assert(tyMismatch(s) && tyHealth(s)==8 && !tyReadOutput(s).carrierVerified);
+            assert(!output[0] && !output[1]);
+        } else assert(tyVerifiedFrames(s)==333 && !tyUnderruns(s) && !tyMismatch(s));
+        restored(s);
+    }
+    TYAudio *s=floatStream(48000);
+    float left[512];
+    pullPCM(s,left,512);
+    s->ring[1024]=1.35f; s->ring[1025]=-.675f;
+    pullPCM(s,left,1);
+    assert(fabsf(left[0]-.675f)<.00001f);
+    tyDestroy(s);
+    puts("PCM and DoP payload checks passed including corruption, partial tail, drain and float headroom.");
+}
 static void soak(int hours) {
     reset();
     TYAudio *s=tyCreate();
@@ -539,7 +582,7 @@ static void soak(int hours) {
 int main(void) {
     const char *stress=getenv("PHONOCOVE_STRESS_HOURS");
     if (stress && atoi(stress)>0 && atoi(stress)<=24) soak(atoi(stress));
-    outputInfoTest(); integerTest();
+    outputInfoTest(); integerTest(); auditTest();
     const struct statfs mounts[]={
         {.f_mntonname="/mnt/studio",.f_flags=0},
         {.f_mntonname="/mnt/studio/local",.f_flags=MNT_LOCAL}

@@ -76,8 +76,8 @@ static void allowRetryLocked(void) {
     holdRetry = false;
     pthread_cond_broadcast(&retryCondition);
 }
-void tyCancel(TYAudio *s) { LOCK(); stats.cancelled++; allowRetryLocked(); UNLOCK(); }
-bool tyCancelled(TYAudio *s) { return fakeStats().cancelled != 0; }
+void tyCancel(TYAudio *s) { LOCK(); s->flag=1; stats.cancelled++; allowRetryLocked(); UNLOCK(); }
+bool tyCancelled(TYAudio *s) { LOCK(); bool cancelled=s->flag; UNLOCK(); return cancelled; }
 void tyLimit(TYAudio *s, uint64_t end) { LOCK(); limit=end; UNLOCK(); }
 bool tyLimited(TYAudio *s) { LOCK(); bool active=limit!=0; UNLOCK(); return active; }
 void fakePeriod(uint64_t len) { LOCK(); period=len; UNLOCK(); }
@@ -158,6 +158,7 @@ void tyClose(TYAudio *s) {
         stats.failureToCloseSeconds = (clock_gettime_nsec_np(CLOCK_UPTIME_RAW) - firstFailedReadNS) / 1e9;
     }
     stats.closed++;
+    s->flag=1;
     stats.cancelled++;
     allowRetryLocked();
     UNLOCK();
@@ -170,7 +171,7 @@ uint32_t tySpace(TYAudio *s) {
 }
 void tyPut(TYAudio *s, const float *src, uint32_t frames) {
     LOCK();
-    assert(!stats.opened && frames <= capacity - (stats.frames - stats.played));
+    assert((!stats.opened || (rejectOpen && stats.closed)) && frames <= capacity - (stats.frames - stats.played));
     if(numbered) {
         for(uint32_t i=0;i<frames;i++) {
             float expected=(float)(stats.frames+start+i);
@@ -227,6 +228,9 @@ TYOutputInfo tyReadOutput(TYAudio *s) {
     return (TYOutputInfo){format,format,true,true,state.opened!=0};
 }
 uint32_t tyUnderruns(TYAudio *s) {return 0;}
+uint64_t tyVerifiedFrames(TYAudio *s) {return fakeStats().played;}
+bool tyMismatch(TYAudio *s) {return false;}
+void tySeal(TYAudio *s) {}
 uint32_t tyTransport(TYAudio *s) {return 0;}
 int tyOpenInteger(TYAudio *s,uint32_t d,const char *uid,double rate,uint32_t bits) {
     assert(d==1 && !strcmp(uid,"fake-usb") && bits==16 && rate==44100);

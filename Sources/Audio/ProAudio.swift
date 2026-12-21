@@ -39,41 +39,14 @@ extension Player {
         get { prefs.listening ?? ListeningOptions() }
         set { prefs.listening = newValue }
     }
-    var usesInteger: Bool { strictDevice != nil && now?.isDSD == false }
+    var usesInteger: Bool { engine.live?.mode == .integerPCM }
     var preloadOptions: [String] {
         [L("advanced.adaptive"), L("advanced.steady30Seconds"), L("advanced.preloadFullTrackUpToMemory")]
     }
     var replayOptions: [String] { [L("preferences.off"), L("advanced.byTrack"), L("advanced.byAlbum")] }
-    func setBitPerfectPCM(_ enabled: Bool) {
-        guard enabled != (strictDevice != nil) else { return }
-        if !enabled {
-            pause()
-            strictDevice = nil
-            redraw()
-            message(L("advanced.bitPerfectModeOff"))
-            return
-        }
-        let key = prefs.uid
-        guard !key.isEmpty, prefs.exclusive, prefs.match, prefs.gain > 0 else {
-            message(L("advanced.selectADeviceEnableExclusiveOutput"), seconds: 9)
-            return
-        }
-        pause()
-        guard confirm(L("advanced.isTheAmplifierAtMinimumVolume"),
-            L("audio.bitPerfectWarning"), L("advanced.volumeIsLowEnableBitPerfect")),
-            prefs.uid == key, !playing else { return }
-        endComparison()
-        strictDevice = key
-        redraw()
-        message(L("advanced.bitPerfectModeOnUseThe"))
-    }
-
     func audioMenu() -> NSMenu {
         let menu = NSMenu()
         menu.option(L("menu.playbackDiagnostics")) { self.showDiagnostics() }
-        menu.option(L("advanced.bitPerfectPCMThisSession"), strictDevice != nil) {
-            self.setBitPerfectPCM(self.strictDevice == nil)
-        }
         let load = NSMenu()
         for (i, text) in preloadOptions.enumerated() {
             load.option(text, listening.preload == i) { self.listening.preload = i; self.updateAudioPreferences() }
@@ -104,7 +77,7 @@ extension Player {
         settingsWindow?.reload(.playback)
         message(playing ? L("advanced.savedChangesTakeEffectOnThe") : L("advanced.playbackPreferencesSaved"))
     }
-    func renderOptions(_ t: Track, strict: Bool) -> RenderOptions {
+    func renderOptions(_ t: Track) -> RenderOptions {
         let options = listening
         let seconds = options.preload == 1 ? 30.0 : 0
         let mode = options.replay
@@ -112,7 +85,15 @@ extension Player {
         let tracks = catalog.byID.entries
         let comparison = matchGains
         var albums = [String: Float]()
-        return RenderOptions(integer: strict, seconds: seconds, whole: options.preload == 2, memory: options.ceiling) { item in
+        let prefer = !prefs.uid.isEmpty && prefs.exclusive && prefs.match && prefs.gain == 1
+            && mode == 0 && comparison.isEmpty && !t.isDSD
+        let integer = prefer && [16,24,32].contains(t.bits) && !ExtraDecoder.accepts(t.path)
+        var plan = RenderOptions(integer: integer, seconds: seconds, whole: options.preload == 2, memory: options.ceiling)
+        plan.automatic = true
+        plan.allowShared = prefs.automaticExclusive == true && !prefs.dop
+        plan.preferInteger = prefer
+        if prefer && !integer { plan.conversion = .source }
+        plan.scale = { item in
             if let value = comparison[item.id] { return value }
             guard mode > 0 else { return 1 }
             let group = mode == 2
@@ -137,6 +118,7 @@ extension Player {
             }
             return measure.lufs > -70 ? Measurement.scale(-18 - measure.lufs, pow(10, measure.peak / 20)) : 1
         }
+        return plan
     }
 
     func showDiagnostics() {
