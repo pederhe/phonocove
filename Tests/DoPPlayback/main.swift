@@ -345,6 +345,19 @@ pair(firstPCM, secondPCM, firstFrames: 171, nextFrames: 341, readers: 1)
 secondPCM.start += 1 / 44100.0
 pair(firstPCM, secondPCM, firstFrames: 171, nextFrames: 341)
 
+// Pausing near the end of a track must not fade into the preloaded track.
+scenario = "manual pause with a gapless successor"
+fakeReset(0, 0, 0, true, false)
+engine.nextTrack = { flac }
+engine.onTransition = { _ in fail("Pause started the queued track") }
+engine.play(pcm, from: 0, uid: "fake-usb", exclusive: false, match: true,
+    onStart: { _, _, _ in }, onEnd: { _ in fail("Pause ended the track") })
+waitUntil("preloaded successor") { fakeStats().started == 1 && fakeStats().frames > 512 }
+fakeAdvance(497)
+engine.stop(pausing: true)
+let paused = finish()
+expect(paused.paused == 1 && paused.pauseLimit == 512, "Pause did not stop at the gapless boundary")
+
 // Revoke before and after speculative data has reached the ring. The tail
 // of the current song must survive, but no stale item gets a transition.
 func changeQueue(_ afterCommit: Bool, direct: Bool) {
@@ -477,7 +490,7 @@ func networkRead(_ behavior: Interruption) {
     expect(before > 0 && before < 53200, "Expected an interruption mid-track, got frame \(before)")
     switch behavior {
     case .resume: waitUntil("PCM retry after backoff") { fakeStats().retryWaiting }
-    case .pause: engine.stop()
+    case .pause: engine.stop(pausing: true)
     case .disconnect: fakeDisconnect()
     case .starve: fakeStarve()
     case .replace, .prolonged: break

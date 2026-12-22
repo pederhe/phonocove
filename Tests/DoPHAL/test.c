@@ -198,7 +198,8 @@ static void packetTest(double rate, bool aligned24) {
     assert(tyWriteDoP(s,words,2)==2);
     renderFrames(1,2);
     assert(output[0]==0x05123400&&output[1]==0x05abcd00);
-    tyCancel(s);
+    if (aligned24) tyPause(s);
+    else tyCancel(s);
     renderFrames(2,2);
     assert(output[0]==0xfa696900&&tyPlayed(s)==base+4);
     assert(tyWriteDoP(s,words,1)==0);
@@ -379,6 +380,123 @@ static void pcmFadeTest(void) {
     puts("Float PCM: 5 ms fades at 44.1–192 kHz, split callbacks, rapid skips, short tails and bounded close passed.");
 }
 
+// Simulate a driver that drops its two newest 128-frame buffers on Stop.
+// Sweep the pause point so a coincidental zero crossing cannot mask a click.
+static void pauseLatencyTest(unsigned rate) {
+    float wave[16384];
+    for (int phase=0;phase<32;phase++) {
+        TYAudio *s=floatStream(rate);
+        for (int i=0;i<4096;i++) {
+            s->ring[2*i]=0.8f*sinf(2*M_PI*(440.*i/rate+phase/32.));
+            s->ring[2*i+1]=-0.5f*s->ring[2*i];
+        }
+        pullPCM(s,wave,1024);
+        tyPause(s);
+        unsigned submitted=1024;
+        while (atomic_load(&s->stop)!=TYSilent) {
+            assert(submitted+128<=sizeof(wave)/sizeof(*wave));
+            pullPCM(s,wave+submitted,128);
+            submitted+=128;
+        }
+        unsigned played=submitted-256;
+        assert(played>=1024+rate/100);
+        for (unsigned i=played-128;i<played;i++) assert(wave[i]==0);
+        tyDestroy(s);
+    }
+}
+
+static void pcmPauseTest(void) {
+    float samples[2048];
+    for (int rate=44100;rate<=192000;rate=rate==44100?48000:rate*2) {
+        pauseLatencyTest(rate);
+        TYAudio *s=floatStream(rate);
+        unsigned frames=(unsigned)rate/100;
+        pullPCM(s,samples,1024);
+        tyPause(s);
+        assert(tyCancelled(s));
+        pullPCM(s,samples,31);
+        tyPause(s); // A second request cannot restart or shorten the release.
+        tyCancel(s);
+        pullPCM(s,samples+31,frames);
+        assert(samples[0]==0.5f && samples[frames-1]==0);
+        for (unsigned i=1;i<frames;i++)
+            assert(samples[i]<=samples[i-1] && samples[i-1]-samples[i]<0.8f/frames);
+        for (unsigned i=frames;i<frames+31;i++) assert(!samples[i]);
+        // Simulate output latency. A single silent callback is too soon to
+        // discard the driver's buffered end of the ramp.
+        unsigned remaining=(unsigned)ceil(rate*45./1000.)-31;
+        while (remaining) {
+            unsigned count=remaining>113?113:remaining;
+            pullPCM(s,samples,count);
+            for (unsigned i=0;i<count;i++) assert(!samples[i]);
+            assert(atomic_load(&s->stop)==TYPauseRequested);
+            remaining-=count;
+        }
+        pullPCM(s,samples,128);
+        assert(atomic_load(&s->stop)==TYSilent && tyPlayed(s)==1024+frames && !tyUnderruns(s));
+        tyDestroy(s);
+    }
+    // At an exact buffer boundary, or just before a queued song, release
+    // the last stereo output without consuming any of the next song.
+    for (int left=0;left<=1;left++) {
+        TYAudio *s=floatStream(48000);
+        pullPCM(s,samples,512);
+        tyLimit(s,512+left);
+        tyPause(s);
+        pullPCM(s,samples,19);
+        pullPCM(s,samples+19,128);
+        assert(samples[0]==0.5f && samples[94]>0 && samples[95]==0);
+        for (int i=1;i<147;i++) assert(samples[i]<=samples[i-1] && samples[i]>=0);
+        assert(tyPlayed(s)==512 && !tyUnderruns(s));
+        tyDestroy(s);
+    }
+    TYAudio *s=floatStream(48000);
+    // No sound before the first frame. A pause after an underrun
+    // must not restart audio that arrived late from the producer.
+    tyPause(s);
+    pullPCM(s,samples,128);
+    assert(!tyPlayed(s) && atomic_load(&s->stop)==TYSilent);
+    for (int i=0;i<128;i++) assert(!samples[i]);
+    tyDestroy(s);
+    s=floatStream(48000);
+    pullPCM(s,samples,2048);
+    pullPCM(s,samples,2048);
+    pullPCM(s,samples,128);
+    const float next[]={1,-0.5f};
+    tyPut(s,next,1);
+    tyPause(s);
+    pullPCM(s,samples,128);
+    for (int i=0;i<128;i++) assert(!samples[i]);
+    assert(tyPlayed(s)==4096 && tyUnderruns(s)==1);
+    tyDestroy(s);
+
+    s=floatStream(48000);
+    pullPCM(s,samples,60);
+    float level=samples[59];
+    tyPause(s);
+    pullPCM(s,samples,512);
+    assert(samples[0]==level && level<0.1f && samples[479]==0);
+    tyDestroy(s);
+
+    s=floatStream(48000);
+    pullPCM(s,samples,512);
+    tyPause(s);
+    waits=0;draining=s;
+    tyClose(s);
+    draining=NULL;
+    // Fade for 480 frames, drain 45 ms, acknowledge on the next callback.
+    assert(tyPlayed(s)==512+480 && waits==(480+45*48+127)/128+1 && !tyUnderruns(s));
+    tyDestroy(s);
+    s=floatStream(48000);
+    pullPCM(s,samples,512);
+    tyPause(s);
+    waits=0;
+    tyClose(s); // Lost driver callbacks cannot block the device queue forever.
+    assert(waits>0 && waits<=160 && tyPlayed(s)==512);
+    tyDestroy(s);
+    puts("Manual pause: 10 ms PCM fade, queued silence, short tails, rapid pause and bounded close passed.");
+}
+
 static void networkTest(void) {
     reset();
     TYAudio *s=tyCreate();
@@ -506,7 +624,7 @@ static void integerTest(void) {
     assert(!memcmp(src,output,sizeof(src)) && output[6]==0 && output[7]==0);
     assert(tyUnderruns(s)==1 && tyPlayed(s)==3);
     assert(tyWriteInteger(s,src,3)==3);
-    tyCancel(s);
+    tyPause(s);
     renderFrames(3,2);
     for (int i=0;i<6;i++) assert(!output[i]);
     restored(s);
@@ -590,7 +708,7 @@ int main(void) {
     assert(networkMount("/mnt/studio/live/song.wav",mounts,2));
     assert(!networkMount("/mnt/studio2/song.wav",mounts,2));
     assert(!networkMount("/mnt/studio/local/song.wav",mounts,2));
-    seamTest(); pcmFadeTest(); networkTest();
+    seamTest(); pcmFadeTest(); pcmPauseTest(); networkTest();
     usbCarrierTest();
     packetTest(176400,false);packetTest(352800,true);packetTest(705600,false);
     reset();hal.transport=kAudioDeviceTransportTypeBuiltIn;rejected(5,"USB-TEST",176400);

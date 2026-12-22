@@ -198,13 +198,14 @@ final class AudioEngine {
     }
     // Main thread, after an edit to the queue, loop mode or shuffle mode.
     func queueChanged() { active?.queueChanged() }
-    func stop() {
+    func stop(pausing: Bool = false) {
         let previous = active
         active = nil
         lastPosition = 0
         if let s = previous {
-            // Stop reads immediately. Float PCM fades using only already-buffered frames.
-            tyCancel(s.output)
+            // Stop reads now. Only an explicit pause needs the longer tail.
+            if pausing { s.requestPause() }
+            else { tyCancel(s.output) }
             control.async { s.teardown() }
         }
     }
@@ -497,6 +498,12 @@ private final class PlaySession {
     // Main thread only. The audio callback owns marker phase and never has to
     // consult the UI. A join changes neither the device nor the output stream.
     private var pending: (item: Track, frame: UInt64)?
+    func requestPause() {
+        // A gapless successor may already be in the same ring. Don't start
+        // it just to complete the fade at the end of the current track.
+        if let join = pending, tyPlayed(output) <= join.frame { tyLimit(output, join.frame) }
+        tyPause(output)
+    }
     private func updateTimeline() {
         guard let join = pending, tyPlayed(output) > join.frame else { return }
         pending = nil

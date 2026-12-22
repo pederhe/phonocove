@@ -139,8 +139,10 @@ When exclusive access, rate matching and unity software gain are available on a 
 The **Bit-Perfect** row describes the signal path on your Mac. PhonoCove cannot compare the samples received by the DAC bit for bit.
 
 - **Direct · Verified on Mac** (green) requires exclusive access, matching rate, valid physical and virtual integer formats and unity gain. Block checksums compare the decoded integer PCM or DSD payload against the Mac output callback. The panel shows the verified frame count. A mismatch stops playback. A buffer underrun invalidates continuous verification.
-- **Unverified · Original rate** (blue) indicates exclusive floating-point PCM at the source rate with 0 dB software gain. Float playback uses short fades on start and manual stop.
+- **Unverified · Original rate** (blue) indicates exclusive floating-point PCM at the source rate with 0 dB software gain.
 - **Audio processed** (orange) means PhonoCove resampled the audio, adjusted volume or loudness, or converted DSD to PCM. The note below gives the reason.
+
+Floating-point PCM uses short fades of about 5 ms on startup and manual track changes. Pausing fades out over about 10 ms and allows the device to finish playing the buffered tail. Gapless joins, integer PCM and DoP use no fades.
 
 Shared output may include system mixing. If the checks are incomplete, open **Playback → Playback Diagnostics** to inspect the current virtual and physical formats. For example, Core Audio may use 32-bit float while the device uses 32-bit integer at the same sample rate. A format appears as unavailable if the driver does not report it or the active stream cannot be identified.
 

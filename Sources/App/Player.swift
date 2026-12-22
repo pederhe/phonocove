@@ -765,7 +765,7 @@ final class Player: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearchF
         samplePlayCount()
         if userInitiated { listeningRun?.value.pauses += 1 }
         position = elapsed
-        engine.stop()
+        engine.stop(pausing: userInitiated)
         stopped()
         save()
     }

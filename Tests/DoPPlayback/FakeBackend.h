@@ -4,7 +4,8 @@
 typedef struct {
     int network, stamps;
     bool retryWaiting;
-    int created, destroyed, opened, started, closed, cancelled;
+    int created, destroyed, opened, started, closed, cancelled, paused;
+    uint64_t pauseLimit;
     int pcmConfigs, pcmReaders, pcmWrites, rejectedSamples, gains;
     uint64_t frames, played;
     double rate, failureToCloseSeconds;

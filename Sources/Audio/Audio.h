@@ -45,6 +45,9 @@ void tyDestroy(TYAudio *s);
 // Nonblocking. Stop the producer now and let running float PCM render a
 // short fade from its ring. Close on the device queue to drain that fade.
 void tyCancel(TYAudio *s);
+// User pause. Let float PCM ramp out and drain before releasing the device.
+// Integer PCM and DoP keep their normal, unmodified stop behavior.
+void tyPause(TYAudio *s);
 bool tyCancelled(TYAudio *s);
 // Queue edit: limit this session to the current item's already-submitted end.
 void tyLimit(TYAudio *s, uint64_t end);

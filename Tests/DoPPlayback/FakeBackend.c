@@ -77,6 +77,10 @@ static void allowRetryLocked(void) {
     pthread_cond_broadcast(&retryCondition);
 }
 void tyCancel(TYAudio *s) { LOCK(); s->flag=1; stats.cancelled++; allowRetryLocked(); UNLOCK(); }
+void tyPause(TYAudio *s) {
+    LOCK(); stats.paused++; stats.pauseLimit=limit; UNLOCK();
+    tyCancel(s);
+}
 bool tyCancelled(TYAudio *s) { LOCK(); bool cancelled=s->flag; UNLOCK(); return cancelled; }
 void tyLimit(TYAudio *s, uint64_t end) { LOCK(); limit=end; UNLOCK(); }
 bool tyLimited(TYAudio *s) { LOCK(); bool active=limit!=0; UNLOCK(); return active; }
