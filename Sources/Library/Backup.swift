@@ -552,11 +552,14 @@ extension Player {
             let picture = Booklet.store(Bundle.main.url(forResource: "Amber", withExtension: "jpg")!)!
             booklet.collection?.booklets["album"] = [picture]
             // Export uses the current suffix. A pre-rename v3 backup has the legacy suffix.
-            try LibraryBackup.write(booklet, to: rich)
-            try FileManager.default.moveItem(at: rich, to: oldURL)
-            let (withBook, stagedFiles) = try LibraryBackup(oldURL).stage()
-            let page = withBook.collection!.booklets["album"]![0]
-            precondition(page != picture && stagedFiles.count == 3 && FileManager.default.fileExists(atPath: Booklet.url(page)!.path))
+            let bookletURL = homeDir.appendingPathComponent("booklet.\(LibraryBackup.suffix)")
+            try LibraryBackup.write(booklet, to: bookletURL)
+            try FileManager.default.copyItem(at: bookletURL, to: oldURL)
+            for source in [bookletURL, oldURL] {
+                let (withBook, stagedFiles) = try LibraryBackup(source).stage()
+                let page = withBook.collection!.booklets["album"]![0]
+                precondition(page != picture && stagedFiles.count == 3 && FileManager.default.fileExists(atPath: Booklet.url(page)!.path))
+            }
             booklet.collection?.booklets["album"] = ["../bad.pdf"]
             precondition((try? booklet.validate()) == nil)
             precondition(prefs.gain == original.gain && prefs.uid == original.uid && prefs.dop == original.dop)

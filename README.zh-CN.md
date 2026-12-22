@@ -81,7 +81,7 @@ open build/.release.noindex/PhonoCove.app
 FFMPEG_ARCHIVE="$HOME/Downloads/ffmpeg-9.1.tar.xz" ./build.sh release
 ```
 
-本地构建目录已排除在 Spotlight 搜索之外。要在 Spotlight 中找到留声湾，请先退出应用，再运行 `./build.sh install` 安装到「应用程序」。正式版沿用本机已有的曲库。只想试改代码时，可用 `./build.sh debug` 生成数据独立的调试版。
+本地构建目录已排除在 Spotlight 搜索之外。要在 Spotlight 中找到留声湾，请先退出应用，再运行 `./build.sh install` 安装到「应用程序」。构建目录和「应用程序」中的正式版共用 `~/Library/Application Support/留声湾/` 下的曲库。只想试改代码时，可用 `./build.sh debug` 生成数据独立的调试版。
 
 ## 开发与测试
 

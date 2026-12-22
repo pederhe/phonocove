@@ -162,6 +162,8 @@ PhonoCove checks the carrier before starting. If a carrier is unavailable or the
 
 ## Keep your library safe
 
+Each Mac stores its library index, thumbnails, demo tracks, queue, playback position, favorites and playlists in `~/Library/Application Support/留声湾/`.
+
 **Library → Back Up Library** saves playlists, categories, favorites, play counts, history and edits. Restoring a backup from before categories were introduced keeps your current categories. Backups include paths and may contain artwork. They are unencrypted. Store them privately and back up the music files separately.
 
 After a move, reconnect storage, add the original folders and select **Library → Restore Library**. Review the summary before confirming. PhonoCove creates a rollback copy first. When sharing a bug report, use the demo tracks and remove personal paths, share addresses and device identifiers.

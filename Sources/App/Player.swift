@@ -93,7 +93,8 @@ let homeDir: URL = {
         return base.appendingPathComponent("留声湾", isDirectory: true)
     #endif
 }()
-private let demoDirectory = homeDir.appendingPathComponent("留声湾试听", isDirectory: true)
+private let demoArtist = "留声湾试听"
+private let demoDirectory = homeDir.appendingPathComponent(demoArtist, isDirectory: true)
 
 extension Track {
     // Only the bundled samples have a translated credit. Preserve metadata, IDs and search aliases.

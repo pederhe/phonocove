@@ -13,11 +13,11 @@ Use Xcode or the Xcode Command Line Tools with a macOS SDK supporting both arm64
 | `./build.sh test` | Native optimized app with test entry points in `build/.test.noindex/PhonoCove.app` |
 | `./build.sh install` | Installs or updates `/Applications/PhonoCove.app` |
 
-Use an explicit build mode. On machines with a local `build/.install-to-applications` marker, invoking the script without arguments or a custom `BUILD_DIR` selects installation. Release builds use the existing library. Debug and test builds have separate application identifiers and data folders.
+Use an explicit build mode. On machines with a local `build/.install-to-applications` marker, invoking the script without arguments or a custom `BUILD_DIR` selects installation. Release builds share the library in `~/Library/Application Support/留声湾/`. Debug and test builds have separate application identifiers and data folders.
 
 Each build mode keeps local products and intermediate files in its own hidden `.noindex` directory, including under a custom `BUILD_DIR`. Spotlight can still find the installed app in Applications. The off-screen tests unregister their temporary app from Launch Services on exit.
 
-Quit the player before running `./build.sh install`. The installer verifies the bundle identifier, executable, version, build and running state. It verifies the staged copy before replacing the installed app and stops if it finds multiple copies. Keep the [bundle identifier](../Resources/Info.plist) stable across releases. The default library folder is `~/Library/Application Support/留声湾/`.
+Quit the player before running `./build.sh install`. The installer verifies the bundle identifier, executable, version, build and running state. It verifies the staged copy before replacing the installed app and stops if it finds multiple copies. Keep the [bundle identifier](../Resources/Info.plist) stable across releases.
 
 The first build verifies and compiles the [FFmpeg source](../ThirdParty/NOTICE.txt). Supply the original archive with `FFMPEG_ARCHIVE` for an offline build. Downloaded sources and compiled helpers stay under `.build/`. To rebuild the helpers, run `./ThirdParty/build-codecs.sh`.
 

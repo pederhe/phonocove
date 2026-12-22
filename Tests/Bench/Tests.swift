@@ -864,6 +864,8 @@
                 demoButton.click()
                 wait({ self.catalog.byID.entries.count == 3 && !self.library.scanning }) {
                     precondition(self.section == recommendationsSection && self.now == nil && self.queue.isEmpty)
+                    precondition(self.library.roots == [self.demoRoot.path])
+                    precondition(self.library.tracks.allSatisfy { $0.path.hasPrefix(self.demoRoot.path + "/") })
                     self.navigate(1)
                     wait({ self.catalog.display.count == 3 }, checkAlbumWall)
                 }

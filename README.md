@@ -70,7 +70,7 @@ The first build downloads [FFmpeg 9.1 source](https://ffmpeg.org/releases/ffmpeg
 FFMPEG_ARCHIVE="$HOME/Downloads/ffmpeg-9.1.tar.xz" ./build.sh release
 ```
 
-The build folder keeps the local copy out of Spotlight. To install the searchable copy in Applications, quit PhonoCove and run `./build.sh install`. Both release copies use your existing library. For an isolated development library, run `./build.sh debug`.
+The build folder keeps the local copy out of Spotlight. To install the searchable copy in Applications, quit PhonoCove and run `./build.sh install`. Both release copies share the library in `~/Library/Application Support/留声湾/`. For an isolated development library, run `./build.sh debug`.
 
 ## First listen
 
