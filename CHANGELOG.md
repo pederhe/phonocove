@@ -1,5 +1,17 @@
 # Changelog · 更新记录
 
+## 3.4.0 — Stereo VU Meters
+
+- Open **Now Playing** (⌘P) and switch from **Cover** to **VU** without interrupting playback. The two needles show left and right channel levels before gain adjustments. During DoP playback, PhonoCove estimates levels separately from the DSD data.
+- Choose amber or blue and adjust meter sensitivity to see quieter passages more clearly. The slider leaves playback volume unchanged. PhonoCove remembers the view, color and sensitivity.
+- Manually pausing floating-point PCM now adds a short fade of about 10 ms and lets the device finish playing buffered audio to reduce clicks. Gapless transitions, integer PCM and DoP remain free of fades.
+
+### 简体中文
+
+- 打开「正在播放」（⌘P），在顶部从「封面」切换到「VU」，音乐会继续播放。左右表针分别显示增益调整前的声道电平。使用 DoP 直出时，播放器从 DSD 数据中单独估算电平。
+- 可选暖琥珀或深海蓝。听到较轻的段落时，向右拖动灵敏度滑块就能看清表针变化，播放音量保持不变。留声湾会记住上次的视图、配色和灵敏度。
+- 手动暂停浮点 PCM 播放时，留声湾会用约 10 毫秒淡出，再让设备播完缓冲中的尾音，减少暂停时的爆音。无缝衔接、整数 PCM 和 DoP 直通仍不加淡入淡出。
+
 ## 3.3.0 — Native Playback and Personal Station Ideas
 
 - PhonoCove automatically tries native integer PCM on compatible devices in exclusive mode with sample rate matching and unity gain. Check the signal path to see why playback fell back to floating point. Adjacent CUE tracks stay continuous during resampling.
