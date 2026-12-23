@@ -1,5 +1,9 @@
 import Cocoa
 
+// Store the magnitude of the negative dBFS reference. Moving right adds sensitivity.
+private let maxVUReference = 28
+private let vuFullScale = pow(10.0, 3.0 / 20)  // +3 VU
+
 struct VULayout {
     let panel, row, seek: R
     init(_ size: NSSize) {
@@ -19,7 +23,7 @@ extension Player {
     var vuLayout: VULayout { VULayout(root.bounds.size) }
     var dimVU: Color { rgb(0xD1D1D3) }
     var tintVU: Color { prefs.vuBlue == true ? rgb(0x95DAEE) : rgb(0xF5C17E) }
-    private var vuReference: Int { min(28, max(12, prefs.vuReference ?? 18)) }
+    private var vuReference: Int { min(maxVUReference, max(0, prefs.vuReference ?? 10)) }
 
     func updateVU() {
         guard showingVU else {
@@ -68,14 +72,16 @@ extension Player {
 
     func vuSensitivity(_ c: Surface, _ r: R) {
         let value = vuReference
-        let text = "0 VU = −\(value) dBFS"
+        let db = value == 0 ? "0" : "−\(value)"
+        let text = "0 VU = \(db) dBFS"
         let length = min(110, r.width - 123)
         guard length > 32 else { return }
         label(text, R(x: r.minX, y: r.minY, width: 115, height: r.height), 12, dimVU, .medium, .left, true)
         let control = R(x: r.minX + 117, y: r.minY, width: length, height: r.height)
-        c.slider(control, Double(value - 12) / 16, tintVU, L("transport.vu.sensitivity")) { v, done in
-            self.prefs.vuReference = 12 + Int((16 * v).rounded())
+        c.slider(control, Double(value) / Double(maxVUReference), tintVU, L("transport.vu.sensitivity")) { v, done in
+            self.prefs.vuReference = Int((CGFloat(maxVUReference) * v).rounded())
             self.vuPanel.configure(blue: self.prefs.vuBlue == true, reference: self.vuReference)
+            self.root.needsDisplay = true
             if done { self.save() }
         }
     }
@@ -115,7 +121,7 @@ private func meterPoint(_ radius: CGFloat, _ angle: CGFloat) -> P {
 }
 
 private func meterAngle(_ amplitude: Double) -> CGFloat {
-    (.pi / 180) * (92 * min(1.43, max(0, amplitude)) / pow(10.0, 0.15) - 46)
+    (.pi / 180) * (92 * amplitude / vuFullScale - 46)
 }
 
 private final class VUNeedle: NSView {
@@ -209,8 +215,12 @@ final class VUPanel: NSView {
 
     func show(_ value: VULevels.Pair) {
         level = value
-        for i in 0...1 { needles[i].amplitude = min(1.43, max(0, value[i] * factor)) }
+        for i in 0...1 { needles[i].amplitude = min(vuFullScale, max(0, value[i] * factor)) }
     }
+
+    #if DEBUG
+        var needleAmplitudes: VULevels.Pair { .init(needles[0].amplitude, needles[1].amplitude) }
+    #endif
 
     private func face(_ i: Int) -> R {
         let w = bounds.width

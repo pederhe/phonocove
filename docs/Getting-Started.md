@@ -38,7 +38,7 @@ Choose **Settings → General → Language → System Default**, **English** or 
 
 Choose **Manage Music Sources…** from the **+** menu to open **Settings → Library & NAS**. **Remove Source** keeps the original files in place. If you’ve hidden songs, choose **Restore Hidden Songs** under **Library maintenance** to bring them back.
 
-In **Now Playing** (⌘P), switch between **Cover** and **VU** at the top without interrupting playback. In VU mode, choose amber or blue at the top right. The slider at the bottom left adjusts meter sensitivity only. Moving it right makes quieter tracks easier to see. The needles follow the left and right channels before gain adjustments, including a separate estimate from DSD data during DoP playback. PhonoCove remembers the view, color and sensitivity.
+In **Now Playing** (⌘P), switch between **Cover** and **VU** at the top without interrupting playback. In VU mode, choose amber or blue at the top right. The default reference is **0 VU = −10 dBFS**. Use the slider in the lower left to adjust sensitivity without changing playback volume. Drag it left if the needles keep hitting the end of the scale, or right for quieter tracks. The needles follow the left and right channels before gain adjustments, including a separate estimate from DSD data during DoP playback. PhonoCove remembers the view, color and sensitivity.
 
 ![Album view with three demo tracks](images/albums-en.png)
 

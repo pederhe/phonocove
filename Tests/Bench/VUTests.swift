@@ -20,8 +20,33 @@ extension Player {
         precondition(timeView.hits.contains { $0.tip == L("transport.dragToSeek") })
         let gain = prefs.gain
         let control = root.hits.first { $0.tip == L("transport.vu.sensitivity") }!
-        control.drag!(P(x: control.r.minX + 0.75 * control.r.width, y: control.r.midY), true)
-        precondition(gain == prefs.gain && prefs.vuReference == 24)
+
+        // A 24-bit, 96 kHz stereo tone at −10 and −13 dBFS used to pin both needles.
+        let tone = SampleBlock(direct: false, integer: true, capacity: 960)
+        let levels = VULevels(rate: 96000, capacity: 96000)
+        for i in 0..<960 {
+            let wave = sin(2 * .pi * Double(i) / 96) * 8388608
+            tone.integers![2*i] = Int32(wave * pow(10, -10.0 / 20)) << 8
+            tone.integers![2*i+1] = Int32(wave * pow(10, -13.0 / 20)) << 8
+        }
+        for _ in 0..<100 { levels.append(tone, count: 960) }
+        let settled = levels.level(played: 96000)
+        vuPanel.show(settled)
+        let reading = vuPanel.needleAmplitudes
+        precondition(abs(reading.x - 1) < 0.002 && abs(reading.y - pow(10, -3.0 / 20)) < 0.002)
+        snap("vu-reference", nil)
+
+        func setReference(_ db: Int) {
+            control.drag!(P(x: control.r.minX + CGFloat(db) / 28 * control.r.width, y: control.r.midY), true)
+            precondition(prefs.vuReference == db && prefs.gain == gain)
+        }
+        setReference(0)
+        precondition(vuPanel.needleAmplitudes == settled)
+        setReference(28)
+        precondition(vuPanel.needleAmplitudes == .init(repeating: pow(10, 3.0 / 20)))
+        setReference(10)
+        precondition(vuPanel.needleAmplitudes == reading)
+        setReference(24)
 
         // Use real decoded sample data with the hardware output still disabled.
         let rate = track.rate
