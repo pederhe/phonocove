@@ -423,7 +423,8 @@
 "library.albums" = "Albums";
 "library.artistCount" = "%1$@ artists";
 "library.artists" = "Artists";
-"library.checkingMusicSources" = "Checking music sources…";
+"library.checkingChangedFolders" = "Checking for folder changes…";
+"library.checkingMusicSources" = "Scanning the entire library…";
 "library.connectInFinderFirst" = "Connect in Finder first · ";
 "library.connectedPhonoCoveWillRefreshTheLibrary" = "Connected. PhonoCove will refresh the library when idle.";
 "library.connectedTo" = "Connected to ";
@@ -567,6 +568,7 @@
 "menu.exportCurrentListAsM3UM3U8" = "Export Current List as M3U / M3U8…";
 "menu.exportM3UM3U8" = "Export M3U / M3U8…";
 "menu.favorite" = "Favorite";
+"menu.fullLibraryScan" = "Full Library Scan";
 "menu.hiddenSongsRestored" = "Hidden songs restored";
 "menu.hideInLibrary" = "Hide in Library";
 "menu.hidePhonoCove" = "Hide PhonoCove";
@@ -594,7 +596,7 @@
 "menu.previousTrack" = "Previous Track";
 "menu.queueChangedSelectTheSongAgain" = "Queue changed. Select the song again.";
 "menu.quitPhonoCove" = "Quit PhonoCove";
-"menu.refreshLibrary" = "Refresh Library";
+"menu.refreshLibrary" = "Quick Refresh";
 "menu.removeFromQueue" = "Remove from Queue";
 "menu.removeFromThisPlaylist" = "Remove from This Playlist";
 "menu.removeMusicSource" = "Remove music source?";

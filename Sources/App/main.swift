@@ -260,7 +260,8 @@ extension Player {
         f.option(L("menu.addMusic"), false, "o") { self.addFiles() }
         f.option(L("menu.addNASFolder")) { self.addNAS() }
         f.option(L("menu.addDemoTracks")) { self.demo() }
-        f.option(L("menu.refreshLibrary"), false, "r") { self.library.refresh() }
+        f.option(L("menu.refreshLibrary"), false, "r") { self.library.refresh(.incremental) }
+        f.option(L("menu.fullLibraryScan"), false, "R") { self.library.refresh(.full) }.keyEquivalentModifierMask = [.command, .shift]
         f.option(L("menu.newPlaylist"), false, "n") { self.newList() }
         f.option(L("menu.importM3UM3U8")) { self.importM3U() }
         f.option(L("menu.exportCurrentListAsM3UM3U8")) { self.exportM3U(self.selected, self.title) }

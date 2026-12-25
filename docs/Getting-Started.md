@@ -34,13 +34,20 @@ Choose **Settings → General → Language → System Default**, **English** or 
 1. Turn your volume down. The initial setup uses the system output in shared mode with the app volume at 25%.
 2. Click **+** beside **Library** in the sidebar and choose **Add Demo Tracks**. Select **Albums**, open an album and click a song. The three synthetic FLAC tracks are 14 seconds long.
 3. Click the small cover in the playback bar for Now Playing. Press Esc to return.
-4. Choose **Add Music…** from the same **+** menu, press **⌘O** or drag files and folders into the window. Your current page stays open during import. Press **⌘R** to refresh the index or **⌘F** to search by song, artist or album.
+4. Choose **Add Music…** from the same **+** menu, press **⌘O** or drag files and folders into the window. Your current page stays open during import. Press **⌘F** to search by song, artist or album.
 
 Choose **Manage Music Sources…** from the **+** menu to open **Settings → Library & NAS**. **Remove Source** keeps the original files in place. If you’ve hidden songs, choose **Restore Hidden Songs** under **Library maintenance** to bring them back.
 
 In **Now Playing** (⌘P), switch between **Cover** and **VU** at the top without interrupting playback. In VU mode, choose amber or blue at the top right. The default reference is **0 VU = −10 dBFS**. Use the slider in the lower left to adjust sensitivity without changing playback volume. Drag it left if the needles keep hitting the end of the scale, or right for quieter tracks. The needles follow the left and right channels before gain adjustments, including a separate estimate from DSD data during DoP playback. PhonoCove remembers the view, color and sensitivity.
 
 ![Album view with three demo tracks](images/albums-en.png)
+
+## Refresh the library
+
+- **⌘R Quick Refresh** checks for added, removed or moved music. PhonoCove checks the modification time of each folder at every level and lists files only in new or changed folders. It always checks individually added audio and CUE files.
+- **⇧⌘R Full Library Scan** checks every file in all online sources. Use it after editing tags or CUE sheets in place, replacing artwork, or if your NAS hasn't updated a folder's timestamp.
+
+At launch, a full scan builds the folder cache for the current session. Reconnecting a NAS and scheduled refreshes also run full scans. Offline sources keep their existing index.
 
 ## Surprise Me
 

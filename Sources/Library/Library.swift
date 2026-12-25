@@ -79,6 +79,19 @@ private struct IndexEntry {
     var tracks: [Track]
 }
 
+enum LibraryScanMode {
+    case incremental, full
+}
+
+// The startup scan builds this in memory. Only the direct contents of a
+// directory can be reused: changes farther down need their own timestamp check.
+private struct ScannedFolder {
+    let modified: Date
+    let shared: String
+    let children: [(name: String, shared: String)]
+    let audio: [String]
+}
+
 private struct LibraryOptions: Codable {
     var roots = [String]()
     var hidden = Set<String>()
@@ -98,6 +111,7 @@ private final class LibraryIndex {
     private let decoder = JSONDecoder()
     private let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
     var files: [String: IndexEntry] = [:]
+    var folders: [String: ScannedFolder] = [:]
     var warning = false
     var touched = false
     private var lastSnapshot: [Track]?
@@ -862,6 +876,8 @@ private final class LibraryArtwork {
 // resolved without separate file-system walks for every audio file.
 private final class ScanJob {
     private let index: LibraryIndex
+    private let mode: LibraryScanMode
+    private var completedFolders = [String: ScannedFolder]()
     private let progress: (Int, [Track]?) -> Void
     private let lock = NSLock()
     private var cancelled = false
@@ -889,10 +905,11 @@ private final class ScanJob {
         }
     }
     var missing = Set<String>()
+    var previouslyOffline = Set<String>()
     var invalidated = Set<String>()
     private(set) var skipped = 0
     private(set) var failures = [String]()
-    private var count = 0
+    private(set) var checkedFiles = 0
     private var dirty = 0
     private var lastUpdate = Date.timeIntervalSinceReferenceDate
     private let now = Date().timeIntervalSince1970
@@ -919,8 +936,9 @@ private final class ScanJob {
     private let keys: Set<URLResourceKey> = [
         .isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey, .isPackageKey, .fileSizeKey, .contentModificationDateKey,
     ]
-    init(_ index: LibraryIndex, progress: @escaping (Int, [Track]?) -> Void) {
+    init(_ index: LibraryIndex, mode: LibraryScanMode = .full, progress: @escaping (Int, [Track]?) -> Void) {
         self.index = index
+        self.mode = mode
         self.progress = progress
     }
     private func notify() {
@@ -930,7 +948,7 @@ private final class ScanJob {
         else { return }
         lastUpdate = t
         index.flush()
-        progress(count, dirty == 0 ? nil : index.snapshot())
+        progress(checkedFiles, dirty == 0 ? nil : index.snapshot())
         dirty = 0
     }
     private func stamp(_ file: URL) -> String? {
@@ -950,7 +968,7 @@ private final class ScanJob {
         guard !stopped, verifyMount() else { return }
         let path = url.path
         guard seen.insert(path).inserted else { return }
-        count += 1
+        checkedFiles += 1
         let old = index.files[path]
         guard let fileStamp = stamp(url) else {
             missing.insert(root)
@@ -988,6 +1006,23 @@ private final class ScanJob {
     // traverse package contents, directory symlinks, or CUE path references.
     private func folder(_ dir: URL, shared: String) -> [(URL, String)] {
         guard verifyMount() else { return [] }
+        let path = dir.path
+        guard let info = try? dir.resourceValues(forKeys: [
+            .isDirectoryKey, .isSymbolicLinkKey, .isPackageKey, .contentModificationDateKey,
+        ]), info.isDirectory == true, info.isSymbolicLink == false, info.isPackage != true
+        else {
+            missing.insert(root)
+            return []
+        }
+        if mode == .incremental, !previouslyOffline.contains(root), let cached = index.folders[path],
+            cached.modified == info.contentModificationDate, cached.shared == shared
+        {
+            completedFolders[path] = cached
+            seen.formUnion(cached.audio)
+            // Recreate child URLs so Foundation cannot return resource values
+            // prefetched by an earlier scan. Never skip an entire subtree.
+            return cached.children.map { (dir.appendingPathComponent($0.name, isDirectory: true), $0.shared) }
+        }
         if lowImpact {
             Thread.sleep(forTimeInterval: 0.015)
             if stopped { return [] }
@@ -1016,7 +1051,7 @@ private final class ScanJob {
             if props.isDirectory == true {
                 // Skip a shared trash folder only on an implicit walk of the
                 // volume root. An explicitly chosen folder is always visited.
-                if dir.path == verifyingVolume, item.lastPathComponent == "#recycle" { continue }
+                if path == verifyingVolume, item.lastPathComponent == "#recycle" { continue }
                 dirs.append(item)
                 continue
             }
@@ -1041,6 +1076,16 @@ private final class ScanJob {
                 parentStamp = ":" + SHA256.hash(data: data).description.suffix(24)
             }
             return (folder, parentStamp ?? "")
+        }
+        let failuresBefore = skipped
+        defer {
+            // A partially copied or unreadable file must be retried even if
+            // finishing the write doesn't change the directory timestamp.
+            if let modified = info.contentModificationDate, !stopped, !missing.contains(root), skipped == failuresBefore {
+                completedFolders[path] = ScannedFolder(
+                    modified: modified, shared: shared,
+                    children: children.map { ($0.0.lastPathComponent, $0.1) }, audio: audio.map(\.path))
+            }
         }
         guard !audio.isEmpty else { return children }
         let suffix =
@@ -1097,7 +1142,12 @@ private final class ScanJob {
         }
     }
     func run(_ roots: [String]) {
-        defer { index.flush() }
+        defer {
+            index.flush()
+            // Keep only completed directories reached in this run. Removed
+            // trees and unvisited parts of an interrupted scan are not reusable.
+            index.folders = completedFolders
+        }
         // CUE explicitly selected together with audio files takes precedence.
         let chosen = roots.sorted { a, b in
             if a.lowercased().hasSuffix(".cue") != b.lowercased().hasSuffix(".cue") {
@@ -1270,7 +1320,7 @@ final class Library {
         let action = maintenance.action(options: network, mounts: busy ? NAS.Mounts() : NAS.mounts, busy: busy)
         switch action {
         case .none: break
-        case .refresh: refresh(automatic: true)
+        case .refresh: refresh(.full, automatic: true)
         case .connect(let volume): retryNAS(volume)
         }
         scheduleTimer()
@@ -1355,7 +1405,7 @@ final class Library {
                 self.changed?()
             }
         }
-        if !roots.isEmpty { refresh(automatic: false, afterScan: afterScan) }
+        if !roots.isEmpty { refresh(.full, automatic: false, afterScan: afterScan) }
     }
     func add(_ urls: [URL], afterScan: (() -> Void)? = nil) {
         guard !urls.isEmpty else { return }
@@ -1366,25 +1416,27 @@ final class Library {
         }
         rememberNetwork(selection: Set(urls.filter(\.isFileURL).map { $0.standardizedFileURL.path }))
         saveOptions()
-        refresh(automatic: false, afterScan: afterScan)
+        refresh(.full, automatic: false, afterScan: afterScan)
     }
-    func refresh() { refresh(automatic: false) }
-    private func refresh(automatic: Bool, afterScan: (() -> Void)? = nil) {
+    func refresh(_ mode: LibraryScanMode = .incremental) { refresh(mode, automatic: false) }
+    private func refresh(_ mode: LibraryScanMode, automatic: Bool, afterScan: (() -> Void)? = nil) {
         if !loaded {
             load(afterScan: afterScan)
             return
         }
         active?.cancel()
-        maintenance.waitingForIdle = false
-        maintenance.schedule(network.minutes)
+        if mode == .full {
+            maintenance.waitingForIdle = false
+            maintenance.schedule(network.minutes)
+        }
         automaticScan = automatic
         scanning = true
-        status = L("library.checkingMusicSources")
+        status = mode == .incremental ? L("library.checkingChangedFolders") : L("library.checkingMusicSources")
         let target = roots
         let index = index
         scanID += 1
         let generation = scanID
-        let job = ScanJob(index) { [weak self] n, snapshot in
+        let job = ScanJob(index, mode: mode) { [weak self] n, snapshot in
             DispatchQueue.main.async {
                 guard let self, self.scanID == generation, self.active?.stopped == false else { return }
                 self.status = L("library.filesChecked", n)
@@ -1397,6 +1449,7 @@ final class Library {
         }
         job.lowImpact = playing
         job.network = network
+        job.previouslyOffline = offline
         active = job
         changed?()
         queue.async { [weak self] in
@@ -1446,7 +1499,7 @@ final class Library {
             source = []
             visible()
         }
-        refresh()
+        refresh(.full)
     }
     func art(_ track: Track, completion: @escaping (NSImage?) -> Void) {
         let local = !canAccess(track.path) || offline.contains { $0 == track.path || track.path.hasPrefix($0 + "/") }

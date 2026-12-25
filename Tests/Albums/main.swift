@@ -49,8 +49,84 @@ func inspectTags() throws {
     try (text("DSD ") + Data(repeating: 255, count: 24)).write(to: d)
     precondition(TrackParser.embedded(d) == nil)
 }
+func incrementalScans() throws {
+    let state = temp.appendingPathComponent("refresh")
+    let music = state.appendingPathComponent("Music")
+    let artist = music.appendingPathComponent("Artist")
+    let album = artist.appendingPathComponent("专辑 #1")
+    let other = artist.appendingPathComponent("Other")
+    try mkdir(album)
+    try mkdir(other)
+    let first = album.appendingPathComponent("01.wav")
+    let second = album.appendingPathComponent("02.wav")
+    let unchanged = other.appendingPathComponent("03.wav")
+    try wave().write(to: first)
+    try wave().write(to: unchanged)
+    let index = LibraryIndex()
+    index.open(state)
+    @discardableResult func scan(_ checked: Int, _ total: Int, mode: LibraryScanMode = .incremental) -> ScanJob {
+        let job = ScanJob(index, mode: mode) { _,_ in }
+        job.run([music.path])
+        precondition(job.missing.isEmpty && job.checkedFiles == checked && index.files.count == total)
+        return job
+    }
+    scan(2, 2) // Cold start without a directory cache.
+    scan(0, 2)
+    // Neither ancestor changes when a song appears in an existing album.
+    try wave().write(to: second)
+    scan(2, 3)
+    precondition(index.files[second.path] != nil && index.files[unchanged.path] != nil)
+    try fm.removeItem(at: first)
+    scan(1, 2)
+    precondition(index.files[first.path] == nil)
+    let old = index.files[second.path]!.version
+    try fm.setAttributes([.modificationDate: Date(timeIntervalSince1970: 12345)], ofItemAtPath: second.path)
+    scan(0, 2)
+    precondition(index.files[second.path]!.version == old)
+    scan(2, 2, mode: .full)
+    precondition(index.files[second.path]!.version != old)
+    scan(0, 2)
+
+    // A failed first read must not hide a download completed in place.
+    let extra = artist.appendingPathComponent("New")
+    let download = extra.appendingPathComponent("04.wav")
+    try mkdir(extra)
+    try Data().write(to: download)
+    precondition(scan(1, 2).failures == [download.path])
+    try wave().write(to: download)
+    scan(1, 3)
+    let moved = artist.appendingPathComponent("Renamed")
+    try fm.moveItem(at: extra, to: moved)
+    scan(1, 3)
+    precondition(index.files[download.path] == nil && index.folders[extra.path] == nil)
+    try fm.removeItem(at: moved)
+    scan(0, 2)
+    precondition(Set(index.files.keys) == [second.path, unchanged.path])
+
+    // A stale parent timestamp must never allow a cached child to lead
+    // outside the selected tree after replacement with a directory symlink.
+    let stamp = Date(timeIntervalSince1970: 12345)
+    try fm.setAttributes([.modificationDate: stamp], ofItemAtPath: artist.path)
+    scan(0, 2)
+    let outside = state.appendingPathComponent("Outside")
+    try mkdir(outside)
+    try wave().write(to: outside.appendingPathComponent("outside.wav"))
+    try fm.removeItem(at: other)
+    try fm.createSymbolicLink(at: other, withDestinationURL: outside)
+    try fm.setAttributes([.modificationDate: stamp], ofItemAtPath: artist.path)
+    let replaced = ScanJob(index, mode: .incremental) { _,_ in }
+    replaced.run([music.path])
+    precondition(replaced.checkedFiles == 0 && Set(index.files.keys) == [second.path, unchanged.path])
+
+    // A cancelled walk must not prune unvisited entries.
+    let cancelled = ScanJob(index, mode: .incremental) { _,_ in }
+    cancelled.cancel()
+    cancelled.run([music.path])
+    precondition(index.files.count == 2)
+}
 func exercise() throws {
     try inspectTags()
+    try incrementalScans()
     let cover = root.appendingPathComponent("cover.jpg")
     let cd1 = root.appendingPathComponent("CD1")
     let cd2 = root.appendingPathComponent("CD2")
@@ -90,8 +166,9 @@ func exercise() throws {
     precondition(width(a, from: cd1, via: scoped) == nil)
     precondition(width(a) == 31 && width(b) == 22 && width(b.albumCoverTrack) == 31)
     try image(39, "public.png").write(to: cover, options: .atomic)
-    let refresh = ScanJob(index) { _,_ in }
+    let refresh = ScanJob(index, mode: .incremental) { _,_ in }
     refresh.run([root.path])
+    precondition(refresh.checkedFiles == 2) // Both discs inherit the changed parent cover.
     cache.clear(refresh.invalidated)
     precondition(width(a) == 39 && width(b) == 22 && width(b.albumCoverTrack) == 39)
     try fm.removeItem(at: cover)
@@ -133,4 +210,4 @@ func exercise() throws {
     precondition(version[0].album != a.album && version[0].albumID != a.albumID)
 }
 try exercise()
-print("Album tests passed: CUE, multi-disc grouping, legacy cache, shared and per-disc artwork, refresh, scopes, symlinks and WAV/DSF/DFF APIC.")
+print("Album tests passed: incremental and full scans, CUE, multi-disc grouping, legacy cache, shared and per-disc artwork, scopes, symlinks and WAV/DSF/DFF APIC.")

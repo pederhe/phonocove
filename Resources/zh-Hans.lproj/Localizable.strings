@@ -423,7 +423,8 @@
 "library.albums" = "专辑";
 "library.artistCount" = "%1$@ 位";
 "library.artists" = "艺人";
-"library.checkingMusicSources" = "正在检查音乐来源…";
+"library.checkingChangedFolders" = "正在检查文件夹变化…";
+"library.checkingMusicSources" = "正在全量扫描曲库…";
 "library.connectInFinderFirst" = "请先在访达连接 ";
 "library.connectedPhonoCoveWillRefreshTheLibrary" = "已连接，空闲时刷新曲库。";
 "library.connectedTo" = "已连接 ";
@@ -567,6 +568,7 @@
 "menu.exportCurrentListAsM3UM3U8" = "导出当前列表为 M3U / M3U8…";
 "menu.exportM3UM3U8" = "导出 M3U / M3U8…";
 "menu.favorite" = "喜欢";
+"menu.fullLibraryScan" = "全量刷新曲库";
 "menu.hiddenSongsRestored" = "已恢复隐藏的歌曲";
 "menu.hideInLibrary" = "在曲库中隐藏";
 "menu.hidePhonoCove" = "隐藏留声湾";
@@ -594,7 +596,7 @@
 "menu.previousTrack" = "上一首";
 "menu.queueChangedSelectTheSongAgain" = "播放队列已更新，请重新选择歌曲";
 "menu.quitPhonoCove" = "退出留声湾";
-"menu.refreshLibrary" = "刷新曲库";
+"menu.refreshLibrary" = "增量刷新曲库";
 "menu.removeFromQueue" = "从播放队列移除";
 "menu.removeFromThisPlaylist" = "从此歌单移除";
 "menu.removeMusicSource" = "移除音乐来源？";

@@ -31,6 +31,20 @@
             }
         }
 
+        private func checkScanShortcuts() {
+            let menu = NSApp.mainMenu!
+            func press(_ key: String, _ modifiers: NSEvent.ModifierFlags, _ expected: String) {
+                let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers,
+                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+                    characters: key, charactersIgnoringModifiers: key, isARepeat: false, keyCode: 15)!
+                precondition(menu.performKeyEquivalent(with: event))
+                precondition(library.scanning && library.status == expected)
+            }
+            press("r", .command, L("library.checkingChangedFolders"))
+            press("R", [.command, .shift], L("library.checkingMusicSources"))
+            print("Library shortcuts passed: quick refresh and full scan")
+        }
+
         private func checkSettings(_ snap: (String, NSView?) -> Void) {
             let defaults = UserDefaults.standard
             let key = "PhonoCoveSettingsPane"
@@ -382,7 +396,8 @@
                                 precondition(self.curationOffer == nil && self.curationWindow == nil)
                                 defaults.set(old, forKey: key)
                                 print("One-time curation offer: empty folder, first import, open and reimport passed")
-                                NSApp.terminate(nil)
+                                self.checkScanShortcuts()
+                                wait({ !self.library.scanning && self.library.tracks.count == 3 }) { NSApp.terminate(nil) }
                             }
                         }
                     }

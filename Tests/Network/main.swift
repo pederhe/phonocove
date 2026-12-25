@@ -145,6 +145,15 @@ private extension Library {
         setAutoReconnect(true)
         setScanMinutes(15)
         precondition(maintenanceTimer != nil)
+        let due = maintenance.dueRefresh
+        refresh()
+        let quick = active!
+        pump { !scanning }
+        precondition(quick.checkedFiles == 0 && tracks.count == 1 && maintenance.dueRefresh == due)
+        refresh(.full)
+        let full = active!
+        pump { !scanning }
+        precondition(full.checkedFiles == 1 && tracks.count == 1)
         NAS.mock = NAS.Mounts(shares: [path: secondary], occupied: [path])
         volumeChanged(path, mounted: false)
         // Simulate a conflicting empty disk with the same label.
@@ -190,7 +199,9 @@ private extension Library {
         precondition(maintenance.waitingForIdle && tracks.count == 1)
         playing = false
         checkMaintenance()
+        let reconnected = active!
         pump { !scanning }
+        precondition(reconnected.checkedFiles == 1)
         precondition(offline.isEmpty && tracks.count == 1 && canAccess(song.path))
         precondition(network.notice(roots: roots, offline: offline, in: NAS.mock) == nil)
         maintenance.dueRefresh = .distantPast
